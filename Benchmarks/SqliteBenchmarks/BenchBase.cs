@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PocoEmit;
 using Shadow.DDL;
 using Shadow.DDL.Components;
+using ShadowSql;
 using ShadowSql.Components;
 using ShadowSql.Engines;
 using ShadowSql.Engines.Sqlite;
@@ -24,6 +25,9 @@ public abstract class BenchBase
     protected readonly ShadowBuilder _builder;
     protected readonly ShadowExecutor _executor;
     protected readonly static TodoTable _table = new("Todo");
+
+    public ShadowExecutor Executor
+        => _executor;
     #endregion
     public BenchBase()
     {
@@ -45,7 +49,8 @@ public abstract class BenchBase
         _builder = serviceProvider.GetRequiredService<ShadowBuilder>();
         _executor = serviceProvider.GetRequiredService<ShadowExecutor>();
     }
-
     public Task CreateTableAsync()
         => _executor.ExecuteAsync(_table.ToCreate());
+    public Task TruncateTableAsync()
+        => _executor.ExecuteAsync(_table.ToTruncate());
 }

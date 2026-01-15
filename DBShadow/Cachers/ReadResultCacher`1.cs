@@ -1,7 +1,9 @@
 using DBShadow.Builders;
 using PocoEmit.Configuration;
+using ShadowSql.Identifiers;
 using System;
 using System.Data.Common;
+
 #if NET9_0_OR_GREATER
 using System.Threading;
 #endif
@@ -13,10 +15,12 @@ namespace DBShadow.Cachers;
 /// </summary>
 /// <typeparam name="TEntity"></typeparam>
 /// <param name="mapper"></param>
-public class ReadResultCacher<TEntity>(IMapperOptions mapper)
+/// <param name="fields"></param>
+public class ReadResultCacher<TEntity>(IMapperOptions mapper, IFieldView[] fields)
 {
     private readonly IMapperOptions _mapper = mapper;
-    private Func<DbDataReader, TEntity>? _readResult;
+    private readonly IFieldView[] _fields = fields;
+    private Func<DbDataReader, TEntity>? _readFunc;
 #if NET9_0_OR_GREATER
     private readonly Lock _cacherLock = new();
 #else
@@ -29,19 +33,19 @@ public class ReadResultCacher<TEntity>(IMapperOptions mapper)
     /// <returns></returns>
     public Func<DbDataReader, TEntity> GetFunc(DbDataReader reader)
     {
-        if (_readResult is null)
+        if (_readFunc is null)
         {
             lock (_cacherLock)
             {
-                if (_readResult is not null)
-                    return _readResult;
-                var fieldNames = GetFieldNames(reader);
-                var func = ResultBuilder.BuildReadResultFunc<TEntity>(_mapper, fieldNames);
-                _readResult = func;
+                if (_readFunc is not null)
+                    return _readFunc;
+                var fieldNames = _fields.Length == 0 ? GetNamesByReader(reader) : GetNamesByField(_fields);
+                var func = ResultBuilder.BuildReadResultFunc<TEntity>(_mapper, reader, fieldNames);
+                _readFunc = func;
             }
         }
 
-        return _readResult;
+        return _readFunc;
     }
     /// <summary>
     /// 读取实体
@@ -51,17 +55,32 @@ public class ReadResultCacher<TEntity>(IMapperOptions mapper)
     public TEntity Read(DbDataReader reader)
         => GetFunc(reader)(reader);
     /// <summary>
-    /// 获取字段名
+    /// 从Reader获取字段名
     /// </summary>
     /// <param name="reader"></param>
     /// <returns></returns>
-    public static string[] GetFieldNames(DbDataReader reader)
+    public static string[] GetNamesByReader(DbDataReader reader)
     {
         var fieldCount = reader.FieldCount;
         var fieldNames = new string[fieldCount];
         for (int i = 0; i < fieldCount; i++)
         {
             fieldNames[i] = reader.GetName(i);
+        }
+        return fieldNames;
+    }
+    /// <summary>
+    /// 从字段获取字段名
+    /// </summary>
+    /// <param name="fields"></param>
+    /// <returns></returns>
+    public static string[] GetNamesByField(IFieldView[] fields)
+    {
+        var fieldCount = fields.Length;
+        var fieldNames = new string[fieldCount];
+        for (int i = 0; i < fieldCount; i++)
+        {
+            fieldNames[i] = fields[i].ViewName;
         }
         return fieldNames;
     }

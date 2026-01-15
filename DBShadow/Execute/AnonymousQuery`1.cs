@@ -1,9 +1,9 @@
 using DBShadow.Cachers;
 using Hand.Data;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Runtime.CompilerServices;
 
 namespace DBShadow.Execute;
 
@@ -30,11 +30,16 @@ public class AnonymousQuery<TEntity>(string commandText, ReadResultCacher<TEntit
     public async Task<TEntity?> GetFirstAsync(ISqlSource source, CancellationToken token = default)
     {
 #if NET7_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER
-        await using var commandWrapped = source.CreateCommand(_commandText);        
+        await using var commandWrapped = source.CreateCommand(_commandText);
+        await using var reader = await source.ExecuteReaderAsync(commandWrapped.Original, source.RowBehavior, token)
 #else
-        using var commandWrapped = source.CreateCommand(_commandText);
+        using var commandWrapped = source.CreateCommand(_commandText);   
+        using var reader = await source.ExecuteReaderAsync(commandWrapped.Original, source.RowBehavior, token)
 #endif
-        return await GetFirstAsync(commandWrapped.Original, _readResult.Read, token);
+            .ConfigureAwait(false);
+        if (await reader.ReadAsync(token).ConfigureAwait(false))
+            return _readResult.Read(reader);
+        return default!;
     }
     #endregion
     #region QueryAsync
@@ -43,12 +48,15 @@ public class AnonymousQuery<TEntity>(string commandText, ReadResultCacher<TEntit
     {
 #if NET7_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER
         await using var commandWrapped = source.CreateCommand(_commandText);
+        await using var reader = await source.ExecuteReaderAsync(commandWrapped.Original, source.RowBehavior, token)
 #else
-        using var commandWrapped = source.CreateCommand(_commandText);
+        using var commandWrapped = source.CreateCommand(_commandText);   
+        using var reader = await source.ExecuteReaderAsync(commandWrapped.Original, source.RowBehavior, token)
 #endif
-
-        await foreach (var item in QueryAsync(commandWrapped.Original, _readResult, token))
-            yield return item;
+            .ConfigureAwait(false);
+        var readFunc = _readResult.GetFunc(reader);
+        while (await reader.ReadAsync(token).ConfigureAwait(false))
+            yield return readFunc(reader);
     }
     #endregion
 }

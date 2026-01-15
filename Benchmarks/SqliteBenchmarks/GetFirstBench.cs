@@ -17,7 +17,7 @@ public class GetFirstBench : BenchBase
     private readonly IQueryable<Todo> _efQuery;
     private readonly ISelect _shadowSelect;
     private readonly IParamQuery<Todo, Todo> _shadowCompiled;
-    private static readonly Todo _todo = new() { Title = "Walk the dog", Content = "Walk the dog", LastTime = DateTime.Now };
+    private static readonly Todo _todo = new() { Id =1, Title = "Walk the dog", Content = "Walk the dog", LastTime = DateTime.Now };
     #endregion
     public GetFirstBench()
         : base()
@@ -41,7 +41,7 @@ public class GetFirstBench : BenchBase
     public async Task<Todo?> Dapper()
     {
         await using var conn = _dataSource.CreateConnection();
-        var sql = "SELECT Id,Content,Done,LastTime,Title FROM Todo where Id=@Id";
+        var sql = "SELECT \"Id\",\"Title\",\"Content\",\"Done\",\"LastTime\" FROM \"Todo\" WHERE \"Id\"=@Id";
         var first = await conn.QueryFirstOrDefaultAsync<Todo>(sql, _todo);
         return first;
     }
@@ -61,9 +61,25 @@ public class GetFirstBench : BenchBase
     [GlobalSetup]
     public async Task Setup()
     {
-        await CreateTableAsync();        
+        Console.WriteLine("Setup");
+        try
+        {
+            await CreateTableAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.Message);
+            await TruncateTableAsync();
+        }
         await new SingleInsert(_table)
             .InsertSelfColumns()
             .ExecuteAsync(_executor, _todo);
+
+    }
+    [GlobalCleanup]
+    public async Task Cleanup()
+    {
+        Console.WriteLine("Cleanup");
+        await TruncateTableAsync();
     }
 }

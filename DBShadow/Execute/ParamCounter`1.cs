@@ -25,8 +25,6 @@ public class ParamCounter<TParam>(string commandText, Action<DbCommand, TParam> 
     /// <returns></returns>
     public Task<int> CountAsync(ISqlSource source, TParam param, CancellationToken token = default)
         => ScalarCoreAsync<int>(source, param, token);
-    #endregion
-    #region CountAsync
     /// <summary>
     /// 计数
     /// </summary>

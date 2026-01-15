@@ -3,8 +3,9 @@ using BenchmarkDotNet.Running;
 using SqliteBenchmarks;
 //GetFirstBench getFirstBench = new();
 //await getFirstBench.Setup();
-//await getFirstBench.EF();
-//BenchmarkRunner.Run<GetFirstBench>();
-BenchmarkRunner.Run<UpdateBench>();
-
-
+//var item1 = await getFirstBench.EF();
+//var item2 = await getFirstBench.Dapper();
+//var item3 = await getFirstBench.ShadowCompiled();
+//Console.ReadLine();
+BenchmarkRunner.Run<GetFirstBench>();
+//BenchmarkRunner.Run<UpdateBench>();

@@ -5,6 +5,7 @@ using PocoEmit.Configuration;
 using PocoEmit.Members;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Data.Common;
 using System.Linq;
 using System.Linq.Expressions;
@@ -179,6 +180,9 @@ public static class ParametersBuilder
     {
         // var parameter = command.CreateParameter();
         var parameter = builder.Temp<DbParameter>(Expression.Call(command, _createParameterMethod));
+        var dbType = CheckDbType(value.Type);
+        //  parameter.DbType = dbType;
+        builder.Add(Expression.Call(parameter, _setParameterDbType, Expression.Constant(dbType)));
         // parameter.ParameterName = name;
         builder.Add(Expression.Call(parameter, _setParameterNameMethod, name));
         // parameter.Value = value;
@@ -223,6 +227,36 @@ public static class ParametersBuilder
         items.Append(')');
         return sql.Replace(placeHold, items.ToString());
     }
+    /// <summary>
+    /// 获取数据库类型
+    /// </summary>
+    /// <param name="valueType"></param>
+    /// <returns></returns>
+    public static DbType CheckDbType(Type valueType)
+    {
+        if (valueType.IsArray)
+            return DbType.Binary;
+        var typeCode = Type.GetTypeCode(valueType);
+        return typeCode switch
+        {
+            TypeCode.Byte => DbType.Byte,
+            TypeCode.SByte => DbType.SByte,
+            TypeCode.Int16 => DbType.Int16,
+            TypeCode.UInt16 => DbType.UInt16,
+            TypeCode.Int32 => DbType.Int32,
+            TypeCode.UInt32 => DbType.UInt32,
+            TypeCode.Int64 => DbType.Int64,
+            TypeCode.UInt64 => DbType.UInt64,
+            TypeCode.Single => DbType.Single,
+            TypeCode.Double => DbType.Double,
+            TypeCode.Decimal => DbType.Decimal,
+            TypeCode.Boolean => DbType.Boolean,
+            TypeCode.String => DbType.String,
+            TypeCode.Char => DbType.StringFixedLength,
+            TypeCode.DateTime => DbType.DateTime,
+            _ => DbType.Object,
+        };
+    }
     #region 反射
     private static readonly PropertyInfo
         _commandTextProperty = EmitHelper.GetPropertyInfo((DbCommand command) => command.CommandText),
@@ -230,10 +264,12 @@ public static class ParametersBuilder
     private static readonly MethodInfo
         _addParameterMethod = EmitHelper.GetActionMethodInfo((DbParameterCollection parameters, DbParameter parameter) => parameters.Add(parameter)),
         _createParameterMethod = EmitHelper.GetActionMethodInfo((DbCommand command) => command.CreateParameter()),
+        _setParameterDbType = EmitHelper.GetPropertyInfo((DbParameter parameter) => parameter.DbType).SetMethod!,
         _setParameterNameMethod = EmitHelper.GetPropertyInfo((DbParameter parameter) => parameter.ParameterName).SetMethod!,
         _setParameterValueMethod = EmitHelper.GetPropertyInfo((DbParameter parameter) => parameter.Value).SetMethod!,
         _getItemParameterNameMethod = EmitHelper.GetActionMethodInfo(() => GetItemParameterName("Id", 1)),
         _checkItemMethod = EmitHelper.GetActionMethodInfo((StringBuilder items) => CheckItem(items, "@Id", 1)),
         _replaceItemsMethod = EmitHelper.GetActionMethodInfo((string sql, StringBuilder items) => ReplaceItems(sql, "@Id", items));
     #endregion
+
 }

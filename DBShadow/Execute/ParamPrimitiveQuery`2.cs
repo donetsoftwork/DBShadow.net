@@ -28,9 +28,17 @@ public class ParamPrimitiveQuery<TParam, TValue>(string commandText, Action<DbCo
 #else
         using var commandWrapped = source.CreateCommand(_commandText);
 #endif
-        var cmd = commandWrapped.Original;
-        Prepare(cmd, param);
-        return await ExecuteScalarAsync<TValue?>(commandWrapped.Original, token);
+        var command = commandWrapped.Original;
+        Prepare(command, param);
+#if NET7_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER
+        await using var reader = await source.ExecuteReaderAsync(command, source.RowBehavior, token)
+#else
+        using var reader = await source.ExecuteReaderAsync(command, source.RowBehavior, token)
+#endif
+            .ConfigureAwait(false);
+        if (await reader.ReadAsync(token).ConfigureAwait(false))
+            return ReadValue<TValue>(reader, 0);
+        return default!;
     }
     #endregion
     #region QueryAsync
@@ -42,10 +50,17 @@ public class ParamPrimitiveQuery<TParam, TValue>(string commandText, Action<DbCo
 #else
         using var commandWrapped = source.CreateCommand(_commandText);
 #endif
-        var cmd = commandWrapped.Original;
-        Prepare(cmd, param);
-        await foreach (var item in QueryAsync<TValue>(cmd, token))
-            yield return item;
+        var command = commandWrapped.Original;
+        //Prepare(command, param);
+        _prepareAction(command, param);
+#if NET7_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER
+        await using var reader = await source.ExecuteReaderAsync(command, source.SingleBehavior, token)
+#else
+        using var reader = await source.ExecuteReaderAsync(command, source.SingleBehavior, token)
+#endif
+            .ConfigureAwait(false);
+        while (await reader.ReadAsync(token).ConfigureAwait(false))
+            yield return ReadValue<TValue>(reader, 0);
     }
     #endregion
 }

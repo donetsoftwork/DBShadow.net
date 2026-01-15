@@ -24,7 +24,7 @@ internal class ExecuteQueryCacher(ISqlEngine engine, IMapperOptions options, int
 #if NET9_0_OR_GREATER
     private readonly Lock _cacherLock = new();
 #else
-    private readonly object _cacher = new();
+    private readonly object _cacherLock = new();
 #endif
     /// <summary>
     /// 数据库引擎
@@ -48,11 +48,7 @@ internal class ExecuteQueryCacher(ISqlEngine engine, IMapperOptions options, int
         var key = new TypedSqlCacheKey(typeof(TEntity), select);
         if (TryGetCache<TEntity>(in key, out var query))
             return query!;
-#if NET9_0_OR_GREATER
         lock (_cacherLock)
-#else
-        lock (_cacher)
-#endif
         {
             if (TryGetCache(in key, out query))
                 return query!;
@@ -66,6 +62,7 @@ internal class ExecuteQueryCacher(ISqlEngine engine, IMapperOptions options, int
     /// 获取缓存
     /// </summary>
     /// <typeparam name="TEntity"></typeparam>
+    /// <param name="key"></param>
     /// <param name="value"></param>
     /// <returns></returns>
     private bool TryGetCache<TEntity>(in TypedSqlCacheKey key, out IQuery<TEntity>? value)

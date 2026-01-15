@@ -20,8 +20,6 @@ public class Counter(string commandText)
     /// <returns></returns>
     public Task<int> CountAsync(ISqlSource source, CancellationToken token = default)
         => ScalarCoreAsync<int>(source, token);
-    #endregion
-    #region CountAsync
     /// <summary>
     /// 计数
     /// </summary>

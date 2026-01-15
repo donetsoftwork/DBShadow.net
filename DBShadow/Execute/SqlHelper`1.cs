@@ -1,5 +1,6 @@
 using System;
 using System.Data.Common;
+using System.Runtime.CompilerServices;
 
 namespace DBShadow.Execute;
 
@@ -28,6 +29,7 @@ public class SqlHelper<TParam>(string commandText, Action<DbCommand, TParam> pre
     /// </summary>
     /// <param name="command"></param>
     /// <param name="param"></param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Prepare(DbCommand command, TParam param)
         => _prepareAction(command, param);
     ///// <summary>

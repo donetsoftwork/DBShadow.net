@@ -24,7 +24,7 @@ internal class ParamCounterCacher(ISqlEngine engine, IMapperOptions options, int
 #if NET9_0_OR_GREATER
     private readonly Lock _cacherLock = new();
 #else
-    private readonly object _cacher = new();
+    private readonly object _cacherLock = new();
 #endif
     /// <summary>
     /// 数据库引擎
@@ -48,11 +48,7 @@ internal class ParamCounterCacher(ISqlEngine engine, IMapperOptions options, int
         var key = new TypedSqlCacheKey(typeof(TParam), view);
         if (TryGetCache<TParam>(in key, out var counter))
             return counter!;
-#if NET9_0_OR_GREATER
         lock (_cacherLock)
-#else
-        lock (_cacher)
-#endif
         {
             if (TryGetCache(in key, out counter))
                 return counter!;

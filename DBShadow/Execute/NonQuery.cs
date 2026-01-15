@@ -24,9 +24,7 @@ public class NonQuery(string commandText)
 #else
         using var commandWrapped = source.CreateCommand(_commandText);
 #endif
-        var command = commandWrapped.Original;
-        await CheckState(command.Connection);
-        return await command.ExecuteNonQueryAsync(token)
+        return await source.ExecuteNonQueryAsync(commandWrapped.Original, token)
             .ConfigureAwait(false);
     }
 }

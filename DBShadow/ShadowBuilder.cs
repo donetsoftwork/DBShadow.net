@@ -112,6 +112,6 @@ public class ShadowBuilder(ISqlEngine engine, IMapperOptions options, int capaci
     /// <param name="mapper"></param>
     /// <param name="capacity"></param>
     /// <returns></returns>
-    public static ShadowBuilder CreateCache(ISqlEngine engine, IMapper mapper, int capacity = 128)
-        => new ShadowCachedBuilder(engine, (IMapperOptions)mapper, capacity);
+    public static ShadowCachedBuilder CreateCache(ISqlEngine engine, IMapper mapper, int capacity = 128)
+        => new(engine, (IMapperOptions)mapper, capacity);
 }

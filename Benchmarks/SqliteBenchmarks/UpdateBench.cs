@@ -68,7 +68,7 @@ public class UpdateBench : BenchBase
     [GlobalSetup]
     public async Task Setup()
     {
-        await CreateTableAsync();
+        //await CreateTableAsync();
         await new SingleInsert(_table)
             .InsertSelfColumns()
             .ExecuteAsync(_executor, _todo);

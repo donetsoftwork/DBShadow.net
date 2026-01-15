@@ -6,7 +6,7 @@ public class TodoTable(string tableName)
     : TableSchema(tableName, [_id, _title, _content, _done, _lastTime])
 {
     public TodoTable()
-        : this("Todos")
+        : this("Todo")
     {
 
     }

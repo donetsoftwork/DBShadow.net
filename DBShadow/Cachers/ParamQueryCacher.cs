@@ -24,7 +24,7 @@ internal class ParamQueryCacher(ISqlEngine engine, IMapperOptions options, int c
 #if NET9_0_OR_GREATER
     private readonly Lock _cacherLock = new();
 #else
-    private readonly object _cacher = new();
+    private readonly object _cacherLock = new();
 #endif
     /// <summary>
     /// 数据库引擎
@@ -49,11 +49,7 @@ internal class ParamQueryCacher(ISqlEngine engine, IMapperOptions options, int c
         var key = new ParamQueryCacheKey(typeof(TParam), typeof(TEntity), select);
         if (TryGetCache<TParam, TEntity>(in key, out var query))
             return query!;
-#if NET9_0_OR_GREATER
         lock (_cacherLock)
-#else
-        lock (_cacher)
-#endif
         {
             if (TryGetCache(in key, out query))
                 return query!;

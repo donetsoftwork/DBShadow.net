@@ -11,8 +11,8 @@ using ShadowSql.Identifiers;
 using ShadowSql.Select;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Data.Common;
-using System.Linq;
 using System.Linq.Expressions;
 
 namespace DBShadow;
@@ -120,14 +120,15 @@ public static partial class CompileServices
 
         if (options.CheckPrimitive(typeof(TEntity)))
             return new PrimitiveQuery<TEntity>(commandText);
-        var fieldNames = select.Selected.Select(v=> v.ViewName).ToArray();
-        if (fieldNames.Length == 0)
-        {
-            var readResultCacher = new ReadResultCacher<TEntity>(options);
-            return new AnonymousQuery<TEntity>(commandText, readResultCacher);
-        }
-        var readResultFunc = ResultBuilder.BuildReadResultFunc<TEntity>(options, fieldNames);
-        return new Query<TEntity>(commandText, readResultFunc);
+        var readResultCacher = new ReadResultCacher<TEntity>(options, [.. select.Selected]);
+        return new AnonymousQuery<TEntity>(commandText, readResultCacher);
+        //var fieldNames = select.Selected.Select(v=> v.ViewName).ToArray();
+        //if (fieldNames.Length == 0)
+        //{
+   
+        //}
+        //var readResultFunc = ResultBuilder.BuildReadResultFunc<TEntity>(options, fieldNames);
+        //return new Query<TEntity>(commandText, readResultFunc);
     }
     /// <summary>
     /// 构造含参结果映射查询sql
@@ -147,14 +148,16 @@ public static partial class CompileServices
 
         if (options.CheckPrimitive(typeof(TEntity)))
             return new ParamPrimitiveQuery<TParam, TEntity>(commandText, prepareAction);
-        var fieldNames = select.Selected.Select(v => v.ViewName).ToArray();
-        if (fieldNames.Length == 0)
-        {
-            var readResultCacher = new ReadResultCacher<TEntity>(options);
-            return new AnonymousParamQuery<TParam, TEntity>(commandText, prepareAction, readResultCacher);
-        }
-        var readResult = ResultBuilder.BuildReadResultFunc<TEntity>(options, fieldNames);
-        return new ParamQuery<TParam, TEntity>(commandText, prepareAction, readResult);
+        var readResultCacher = new ReadResultCacher<TEntity>(options, [.. select.Selected]);
+        return new AnonymousParamQuery<TParam, TEntity>(commandText, prepareAction, readResultCacher);
+        //var fieldNames = select.Selected.Select(v => v.ViewName).ToArray();
+        //if (fieldNames.Length == 0)
+        //{
+        //    var readResultCacher = new ReadResultCacher<TEntity>(options, [.. select.Selected]);
+        //    return new AnonymousParamQuery<TParam, TEntity>(commandText, prepareAction, readResultCacher);
+        //}
+        //var readResult = ResultBuilder.BuildReadResultFunc<TEntity>(options, fieldNames);
+        //return new ParamQuery<TParam, TEntity>(commandText, prepareAction, readResult);
     }
     #endregion
     #endregion
@@ -172,7 +175,7 @@ public static partial class CompileServices
         var actionBuilder = new ArgumentBuilder(command);
         var param = ParametersBuilder.Build<TParam>(actionBuilder, command, options, parameterNames, collect);
         ParameterExpression[] parameters = [command, param];
-        var body = actionBuilder.CreateAction(parameters);
+        var body = actionBuilder.CreateAction(false, parameters);
         var lambda = Expression.Lambda<Action<DbCommand, TParam>>(body, parameters);
         return Compiler.Instance.CompileDelegate(lambda);
     }

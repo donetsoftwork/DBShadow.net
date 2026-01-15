@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.14.36705.20 d17.14
+VisualStudioVersion = 17.14.36705.20
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DBShadow", "DBShadow\DBShadow.csproj", "{CEDB0069-51F4-E6D3-A256-BAC72ABB5909}"
 EndProject
@@ -18,6 +18,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "解决方案项", "解决�
 		LICENSE.txt = LICENSE.txt
 		readme.md = readme.md
 	EndProjectSection
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MySqlBenchmarks", "Benchmarks\MySqlBenchmarks\MySqlBenchmarks.csproj", "{A5F5CC78-18A3-7DB9-7EFB-83D68FB7E8E2}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -43,20 +45,27 @@ Global
 		{137DDB3F-223E-9425-DEBA-BB618EDBD47E}.Release|Any CPU.Build.0 = Release|x64
 		{137DDB3F-223E-9425-DEBA-BB618EDBD47E}.Release|x64.ActiveCfg = Release|x64
 		{137DDB3F-223E-9425-DEBA-BB618EDBD47E}.Release|x64.Build.0 = Release|x64
-		{2A01AD1A-26F9-41E5-BBB2-33680A823876}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{2A01AD1A-26F9-41E5-BBB2-33680A823876}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2A01AD1A-26F9-41E5-BBB2-33680A823876}.Debug|Any CPU.ActiveCfg = Debug|x64
 		{2A01AD1A-26F9-41E5-BBB2-33680A823876}.Debug|x64.ActiveCfg = Debug|x64
 		{2A01AD1A-26F9-41E5-BBB2-33680A823876}.Debug|x64.Build.0 = Debug|x64
-		{2A01AD1A-26F9-41E5-BBB2-33680A823876}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{2A01AD1A-26F9-41E5-BBB2-33680A823876}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2A01AD1A-26F9-41E5-BBB2-33680A823876}.Release|Any CPU.ActiveCfg = Release|x64
 		{2A01AD1A-26F9-41E5-BBB2-33680A823876}.Release|x64.ActiveCfg = Release|x64
 		{2A01AD1A-26F9-41E5-BBB2-33680A823876}.Release|x64.Build.0 = Release|x64
+		{A5F5CC78-18A3-7DB9-7EFB-83D68FB7E8E2}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{A5F5CC78-18A3-7DB9-7EFB-83D68FB7E8E2}.Debug|Any CPU.Build.0 = Debug|x64
+		{A5F5CC78-18A3-7DB9-7EFB-83D68FB7E8E2}.Debug|x64.ActiveCfg = Debug|x64
+		{A5F5CC78-18A3-7DB9-7EFB-83D68FB7E8E2}.Debug|x64.Build.0 = Debug|x64
+		{A5F5CC78-18A3-7DB9-7EFB-83D68FB7E8E2}.Release|Any CPU.ActiveCfg = Release|x64
+		{A5F5CC78-18A3-7DB9-7EFB-83D68FB7E8E2}.Release|Any CPU.Build.0 = Release|x64
+		{A5F5CC78-18A3-7DB9-7EFB-83D68FB7E8E2}.Release|x64.ActiveCfg = Release|x64
+		{A5F5CC78-18A3-7DB9-7EFB-83D68FB7E8E2}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{2A01AD1A-26F9-41E5-BBB2-33680A823876} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{A5F5CC78-18A3-7DB9-7EFB-83D68FB7E8E2} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {0C528180-6E93-496A-9EB8-19C0D8DB2025}

@@ -24,7 +24,7 @@ internal class ParamScalarCacher(ISqlEngine engine, IMapperOptions options, int 
 #if NET9_0_OR_GREATER
     private readonly Lock _cacherLock = new();
 #else
-    private readonly object _cacher = new();
+    private readonly object _cacherLock = new();
 #endif
     /// <summary>
     /// 数据库引擎
@@ -48,11 +48,7 @@ internal class ParamScalarCacher(ISqlEngine engine, IMapperOptions options, int 
         var key = new TypedSqlCacheKey(typeof(TParam), select);
         if (TryGetCache<TParam>(in key, out var scalar))
             return scalar!;
-#if NET9_0_OR_GREATER
         lock (_cacherLock)
-#else
-        lock (_cacher)
-#endif
         {
             if (TryGetCache(in key, out scalar))
                 return scalar!;
@@ -66,6 +62,7 @@ internal class ParamScalarCacher(ISqlEngine engine, IMapperOptions options, int 
     /// 获取缓存
     /// </summary>
     /// <typeparam name="TParam"></typeparam>
+    /// <param name="key"></param>
     /// <param name="value"></param>
     /// <returns></returns>
     private bool TryGetCache<TParam>(in TypedSqlCacheKey key, out ParamScalar<TParam>? value)

@@ -4,7 +4,9 @@ using PocoEmit.Configuration;
 using PocoEmit.Maping;
 using PocoEmit.Members;
 using System;
+using System.Data;
 using System.Data.Common;
+using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 
@@ -16,28 +18,29 @@ namespace DBShadow.Builders;
 public class ResultBuilder
 {
     /// <summary>
-    /// 构造字段名转换
+    /// 构造字段转换
     /// </summary>
+    /// <typeparam name="TEntity"></typeparam>
     /// <param name="builder"></param>
-    /// <param name="reader"></param>
+    /// <param name="source"></param>
     /// <param name="options"></param>
+    /// <param name="reader"></param>
     /// <param name="fieldNames"></param>
     /// <returns></returns>
-    public static Expression Build<TEntity>(IEmitBuilder builder, Expression reader, IMapperOptions options, string[] fieldNames)
+    public static Expression Build<TEntity>(IEmitBuilder builder, IMapperOptions options, Expression source, DbDataReader reader, string[] fieldNames)
     { 
-        var @new = New<TEntity>(builder, reader, options, fieldNames);
+        var @new = New<TEntity>(builder, options, reader, source,  fieldNames);
         var destMembers = options.MemberCacher.Get(typeof(TEntity)).EmitWriters.Values;
         if (destMembers.Count == 0)
             return @new;
 
         var matcher = options.Recognizer.Matcher;
-        var provider = options.DefaultValueProvider;
         var result = builder.Declare<TEntity>("result");
         builder.Assign(result, @new);
         foreach (var member in destMembers)
         {
             var i = Match(matcher, fieldNames,  member.Name);
-            var value = CheckMember(builder, provider, reader, i, member);
+            var value = CheckMember(builder, options, reader, source, i, member);
             if(value is null)
                 continue;
             builder.Add(member.Write(result, value));           
@@ -48,12 +51,13 @@ public class ResultBuilder
     /// New
     /// </summary>
     /// <param name="builder"></param>
-    /// <param name="reader"></param>
     /// <param name="options"></param>
+    /// <param name="reader"></param>
+    /// <param name="source"></param>
     /// <param name="fieldNames"></param>
     /// <returns></returns>
     /// <exception cref="InvalidOperationException"></exception>
-    public static Expression New<TEntity>(IEmitBuilder builder, Expression reader, IMapperOptions options, string[] fieldNames)
+    public static Expression New<TEntity>(IEmitBuilder builder, IMapperOptions options, DbDataReader reader, Expression source, string[] fieldNames)
     {
         if(options.CheckPrimitive(typeof(TEntity)))
             throw new InvalidOperationException($"Primitive type '{typeof(TEntity).FullName}' is not supported.");
@@ -70,7 +74,7 @@ public class ResultBuilder
                 return Expression.New(typeof(TEntity));
             throw new InvalidOperationException($"Type '{typeof(TEntity).FullName}' does not have a public constructor.");
         }            
-        var parameters = CreateParameters(options, builder, reader, constructor.GetParameters(), fieldNames);
+        var parameters = CreateParameters(builder, options, reader, source, constructor.GetParameters(), fieldNames);
         return Expression.New(constructor, parameters);
     }
     /// <summary>
@@ -78,14 +82,16 @@ public class ResultBuilder
     /// </summary>
     /// <typeparam name="TEntity"></typeparam>
     /// <param name="options"></param>
+    /// <param name="reader"></param>
     /// <param name="fieldNames"></param>
-    public static Func<DbDataReader, TEntity> BuildReadResultFunc<TEntity>(IMapperOptions options, string[] fieldNames)
+    /// <returns></returns>
+    public static Func<DbDataReader, TEntity> BuildReadResultFunc<TEntity>(IMapperOptions options, DbDataReader reader, string[] fieldNames)
     {
-        var reader = Expression.Parameter(typeof(DbDataReader), "reader");
-        var funcBuilder = new ArgumentBuilder(reader);
-        var result = Build<TEntity>(funcBuilder, reader, options, fieldNames);
-        ParameterExpression[] parameters = [reader];
-        var body = funcBuilder.CreateFunc(result, parameters);
+        var source = Expression.Parameter(typeof(DbDataReader), "source");
+        var funcBuilder = new ArgumentBuilder(source);
+        var result = Build<TEntity>(funcBuilder, options, source,  reader, fieldNames);
+        ParameterExpression[] parameters = [source];
+        var body = funcBuilder.CreateFunc(false, result, parameters);
         var lambda = Expression.Lambda<Func<DbDataReader, TEntity>>(body, parameters);
         return Compiler.Instance.CompileDelegate(lambda);
     }
@@ -93,56 +99,56 @@ public class ResultBuilder
     /// 构造属性表达式
     /// </summary>
     /// <param name="builder"></param>
-    /// <param name="provider"></param>
+    /// <param name="options"></param>
     /// <param name="reader"></param>
+    /// <param name="source"></param>
     /// <param name="i"></param>
     /// <param name="member"></param>
     /// <returns></returns>
-    public static Expression? CheckMember(IEmitBuilder builder, DefaultValueProvider provider, Expression reader, int i, IEmitMemberWriter member)
+    public static Expression? CheckMember(IEmitBuilder builder, IMapperOptions options, DbDataReader reader, Expression source, int i, IEmitMemberWriter member)
     {
         var memberType = member.ValueType;
+        var provider = options.DefaultValueProvider;
         var defaultValueBuilder = provider.Build(memberType);
         if (defaultValueBuilder is null)
         {
             if (i < 0)
                 return null;
-            return GetFieldValue(reader, memberType, Expression.Constant(i));
+            return GetFieldValue(builder, options, source, reader.GetFieldType(i), Expression.Constant(i), memberType);
         }
         else
         {
             var defaultValue = builder.Execute(defaultValueBuilder);
             if (i < 0)
                 return defaultValue;
-
-            var index = Expression.Constant(i);
-            var test = Expression.Call(reader, _isDbNullMethod, Expression.Constant(index));
-            return Expression.Condition(test, defaultValue, GetFieldValue(reader, memberType, index), memberType);
+            return GetFieldValue(builder, options, source, reader.GetFieldType(i), Expression.Constant(i), memberType, defaultValue);
         }
     }
     /// <summary>
     /// 构造参数列表
     /// </summary>
-    /// <param name="options"></param>
     /// <param name="builder"></param>
+    /// <param name="options"></param>
+    /// <param name="reader"></param>
     /// <param name="source"></param>
     /// <param name="parameters"></param>
     /// <param name="names"></param>
     /// <returns></returns>
-    /// <exception cref="InvalidOperationException"></exception>
-    private static Expression[] CreateParameters(IMapperOptions options, IEmitBuilder builder, Expression source, ParameterInfo[] parameters, string[] names)
+    private static Expression[] CreateParameters(IEmitBuilder builder, IMapperOptions options, DbDataReader reader, Expression source, ParameterInfo[] parameters, string[] names)
     {
         var count = parameters.Length;
         if (count == 0)
             return [];
-
         var matcher = options.Recognizer.Matcher;
-        var arguments = new Expression[count];
-        var provider = options.DefaultValueProvider;
+        var arguments = new Expression[count];        
         foreach (var parameter in parameters)
         {
             var parameterName = parameter.Name!;
+            var parameterType = parameter.ParameterType;
             var i = Match(matcher, names,  parameterName);
-            var argument = CheckParameter(builder, provider, source, i, parameterName, parameter.ParameterType);
+            var argument = builder.Declare(parameterType, "parameter");
+            builder.Assign(argument, CheckParameter(builder, options, reader, source, i, parameterName, parameterType));
+            //var argument = CheckParameter(builder, options, reader, source, i, parameterName, parameterType);
             arguments[i++] = argument;            
         }
         return arguments;
@@ -151,32 +157,30 @@ public class ResultBuilder
     /// 构造参数
     /// </summary>
     /// <param name="builder"></param>
-    /// <param name="provider"></param>
+    /// <param name="options"></param>
+    /// <param name="reader"></param>
     /// <param name="source"></param>
     /// <param name="i"></param>
     /// <param name="parameterName"></param>
     /// <param name="parameterType"></param>
     /// <returns></returns>
     /// <exception cref="InvalidOperationException"></exception>
-    private static Expression CheckParameter(IEmitBuilder builder, DefaultValueProvider provider, Expression source, int i, string parameterName, Type parameterType)
+    private static Expression CheckParameter(IEmitBuilder builder, IMapperOptions options, DbDataReader reader, Expression source, int i, string parameterName, Type parameterType)
     {
+        var provider = options.DefaultValueProvider;
         var defaultValueBuilder = provider.Build(parameterType);
         if (defaultValueBuilder is null)
         {
             if (i < 0)
                 throw new InvalidOperationException($"Cannot map parameter '{parameterName}' of type '{parameterType.FullName}' because no matching column was found and no default value provider is configured.");
-
-            return GetFieldValue(source, parameterType, Expression.Constant(i));
+            return GetFieldValue(builder, options, source, reader.GetFieldType(i), Expression.Constant(i), parameterType);
         }
         else
         {
             var defaultValue = builder.Execute(defaultValueBuilder);
             if (i < 0)
                 return defaultValue;
-
-            var index = Expression.Constant(i);
-            var test = Expression.Call(source, _isDbNullMethod, Expression.Constant(index));
-            return Expression.Condition(test, defaultValue, GetFieldValue(source, parameterType, index));
+            return GetFieldValue(builder, options, source, reader.GetFieldType(i), Expression.Constant(i), parameterType, defaultValue);
         }
     }
     /// <summary>
@@ -200,17 +204,38 @@ public class ResultBuilder
     /// <summary>
     /// 获取字段值表达式
     /// </summary>
-    /// <param name="reader"></param>
+    /// <param name="builder"></param>
+    /// <param name="options"></param>
+    /// <param name="source"></param>
     /// <param name="fieldType"></param>
     /// <param name="index"></param>
+    /// <param name="destType"></param>
     /// <returns></returns>
-    public static Expression GetFieldValue(Expression reader, Type fieldType, Expression index)
+    public static Expression GetFieldValue(IEmitBuilder builder, IMapperOptions options, Expression source, Type fieldType, Expression index, Type destType)
+        => GetFieldValue(builder, options, source, fieldType, index, destType, Expression.Default(destType));
+    /// <summary>
+    /// 获取字段值表达式
+    /// </summary>
+    /// <param name="builder"></param>
+    /// <param name="options"></param>
+    /// <param name="source"></param>
+    /// <param name="fieldType"></param>
+    /// <param name="index"></param>
+    /// <param name="destType"></param>
+    /// <param name="defaultValue"></param>
+    /// <returns></returns>
+    public static Expression GetFieldValue(IEmitBuilder builder, IMapperOptions options, Expression source, Type fieldType, Expression index, Type destType, Expression defaultValue)
     {
-        var method = _getFieldValueMethod.MakeGenericMethod(fieldType);
-        return Expression.Call(reader, method, index);
+        var converter = options.GetEmitConverter(fieldType, destType)
+            ?? throw new NotSupportedException($"Can not convert from {fieldType.FullName} to {destType.FullName}");
+        var fieldValue = builder.Temp<object>(Expression.Call(source, _getValueMethod, index));
+        var test = Expression.TypeIs(fieldValue, typeof(DBNull));
+        return Expression.Condition(test, defaultValue, builder.Execute(converter, Expression.Convert(fieldValue, fieldType)), destType);
     }
     private static readonly MethodInfo
-        _getFieldValueMethod = EmitHelper.GetActionMethodInfo((DbDataReader reader)=> reader.GetFieldValue<int>(0))
-            .GetGenericMethodDefinition(),
+        _getValueMethod = EmitHelper.GetActionMethodInfo((DbDataReader reader)=> reader.GetValue(0)),
+        _getItem = typeof(DbDataReader).GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Where(p => p.GetIndexParameters().Length > 0 && p.GetIndexParameters()[0].ParameterType == typeof(int))
+            .Select(p => p.GetGetMethod()).First()!,
         _isDbNullMethod = EmitHelper.GetActionMethodInfo((DbDataReader reader) => reader.IsDBNull(0));
 }

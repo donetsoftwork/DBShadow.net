@@ -2,6 +2,7 @@ using DBShadow.Cachers;
 using Hand.Data;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Data.Common;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -38,9 +39,20 @@ public class AnonymousParamQuery<TParam, TEntity>(string commandText, Action<DbC
 #else
         using var commandWrapped = source.CreateCommand(_commandText);
 #endif
-        var cmd = commandWrapped.Original;
-        Prepare(cmd, param);
-        return await GetFirstAsync(cmd, _readResult.Read, token);
+        var command = commandWrapped.Original;
+        //Prepare(command, param);
+        _prepareAction(command, param);
+#if NET7_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER
+        await using var reader = await source.ExecuteReaderAsync(command, source.RowBehavior, token)
+#else
+        using var reader = await source.ExecuteReaderAsync(command, source.RowBehavior, token)
+#endif
+            .ConfigureAwait(false);
+
+        if (await reader.ReadAsync(token).ConfigureAwait(false))
+            return _readResult.Read(reader);
+
+        return default!;
     }
     #endregion
     #region QueryAsync
@@ -52,11 +64,18 @@ public class AnonymousParamQuery<TParam, TEntity>(string commandText, Action<DbC
 #else
         using var commandWrapped = source.CreateCommand(_commandText);
 #endif
-
-        var cmd = commandWrapped.Original;
-        Prepare(cmd, param);
-        await foreach (var item in QueryAsync(cmd, _readResult, token))
-            yield return item;
+        var command = commandWrapped.Original;
+        //Prepare(command, param);
+        _prepareAction(command, param);
+#if NET7_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER
+        await using var reader = await source.ExecuteReaderAsync(command, source.SingleBehavior, token)
+#else
+        using var reader = await source.ExecuteReaderAsync(command, source.SingleBehavior, token)
+#endif
+            .ConfigureAwait(false);
+        var readFunc = _readResult.GetFunc(reader);
+        while (await reader.ReadAsync(token).ConfigureAwait(false))
+            yield return readFunc(reader);
     }
     #endregion
 }

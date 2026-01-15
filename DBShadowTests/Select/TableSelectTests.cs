@@ -24,6 +24,24 @@ public class TableSelectTests(ITestOutputHelper output)
         var students = select.QueryAsync<Student>(SqliteExecutor);
         await Any(students);
     }
+    [Fact]
+    public async Task Entity()
+    {
+        await using var resource = new StudentTableResource(SqliteExecutor);
+        await resource.InitAsync();
+        var idFilter = Column.Use("Id").EqualValue(1);
+        var query = new TableSqlQuery("Students")
+            .Where(idFilter);
+        var select = new TableSelect(query);
+        var entity = await select.GetFirstAsync<StudentEntity>(SqliteExecutor);
+        Assert.NotNull(entity);
+        var id = entity.Id;
+        Assert.NotNull(id);
+        Assert.Equal(1, id.Value);
+        var name = entity.Name;
+        Assert.NotNull(name);
+        Assert.NotEmpty(name.Value);
+    }
     /// <summary>
     /// 原生sql查询
     /// </summary>
@@ -249,5 +267,20 @@ public class TableSelectTests(ITestOutputHelper output)
         var select = new TableSelect(cursor);
         var students = select.QueryAsync<Student>(SqliteExecutor);
         await Any(students);
+    }
+
+    class StudentEntity
+    {
+        public StudentId Id { get; set; }
+        public StudentName Name { get; set; }
+        public string Teacher { get; set; }
+    }
+    class StudentId(long value)
+    {
+        public long Value { get; } = value;
+    }
+    class StudentName(string value)
+    {
+        public string Value { get; } = value;
     }
 }
