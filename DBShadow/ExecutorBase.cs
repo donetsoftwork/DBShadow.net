@@ -14,14 +14,14 @@ namespace DBShadow;
 /// </summary>
 /// <param name="builder"></param>
 /// <param name="source"></param>
-public abstract class ExecutorBase(ShadowBuilder builder, ISqlSource source)
+public abstract class ExecutorBase(IShadowBuilder builder, ISqlSource source)
     : IShadowExecutor
 {
     #region 配置
     /// <summary>
     /// 执行器
     /// </summary>
-    protected readonly ShadowBuilder _builder = builder;
+    protected readonly IShadowBuilder _builder = builder;
     private readonly ISqlSource _source = source;
     /// <summary>
     /// 数据源
@@ -31,7 +31,7 @@ public abstract class ExecutorBase(ShadowBuilder builder, ISqlSource source)
     /// <summary>
     /// 执行器
     /// </summary>
-    public ShadowBuilder Builder
+    public IShadowBuilder Builder
         => _builder;
     #endregion
     #region ExecuteAsync

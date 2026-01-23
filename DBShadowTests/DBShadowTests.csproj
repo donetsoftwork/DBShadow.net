@@ -13,13 +13,16 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="MySqlConnector" Version="2.5.0" />
     <PackageReference Include="ShadowSql.DDL.Sqlite" Version="0.9.1.1-alpha" />
     <PackageReference Include="ShadowSql" Version="0.9.1-alpha" />
     <PackageReference Include="ShadowSql.Queries" Version="0.9.1-alpha" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.1" />
+    <PackageReference Include="FastExpressionCompiler" Version="5.3.0" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net4.7.2' or '$(TargetFramework)' == 'net4.8'">

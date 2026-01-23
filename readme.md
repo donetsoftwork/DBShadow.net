@@ -31,7 +31,7 @@ var first = await _shadowSelect.GetFirstAsync<Todo, Todo?>(_executor, _todo);
 ISqlEngine engine = new SqliteEngine();
 ShadowExecutor _executor = ShadowBuilder.CreateCache(engine, Mapper.Default);
 TodoTable _table = new("Todo");
-ISelect _shadowSelect_shadowSelect = _table.ToQuery()
+ISelect _shadowSelect = _table.ToQuery()
     .And(_table.Id.Equal())
     .ToSelect()
     .SelectSelfColumns();
@@ -40,6 +40,9 @@ ISelect _shadowSelect_shadowSelect = _table.ToQuery()
 ### 3. 用BenchmarkDotNet对比一下
 >* DBShadow比Dapper快10%
 >* 内存也占优
+>* 以下是基于.net8,DBShadow支持.net10,Dapper没有.net10版本
+>* 为了公平降级对比
+>* 其实DBShadow在.net10下更快
 
 | Method         | Mean      | Error     | StdDev    | Ratio | RatioSD | Gen0   | Gen1   | Allocated | Alloc Ratio |
 |--------------- |----------:|----------:|----------:|------:|--------:|-------:|-------:|----------:|------------:|
@@ -50,13 +53,13 @@ ISelect _shadowSelect_shadowSelect = _table.ToQuery()
 ### 1. Dapper代码
 ~~~csharp
 await using var conn = _dataSource.CreateConnection();
-var sql = "SELECT \"Id\",\"Title\",\"Content\",\"Done\",\"LastTime\" FROM \"Todo\" WHERE \"Id\"=@Id";
+var sql = "SELECT `Id`,`Title`,`Content`,`Done`,`LastTime` FROM `Todo` WHERE `Id`=@Id";
 var first = await conn.QueryFirstOrDefaultAsync<Todo>(sql, _todo);
 ~~~
 
 ~~~csharp
 string ConnectionString = "Server=localhost;Database=Benchmarks;User=root;Password=123456;";
-DbDataSource _dataSource = MySqlDataSource(ConnectionString);
+DbDataSource _dataSource = new MySqlDataSource(ConnectionString);
 ~~~
 
 ### 2. DBShadow代码
@@ -70,9 +73,9 @@ var first = await _shadowSelect.GetFirstAsync<Todo, Todo?>(_executor, _todo);
 
 ~~~csharp
 ISqlEngine engine = new MySqlEngine();
-ShadowExecutor _executor = ShadowBuilder.CreateCache(engine, Mapper.Default);
+ShadowCachedBuilder _executor = ShadowBuilder.CreateCache(engine, Mapper.Default);
 TodoTable _table = new("Todo");
-ISelect _shadowSelect_shadowSelect = _table.ToQuery()
+ISelect _shadowSelect = _table.ToQuery()
     .And(_table.Id.Equal())
     .ToSelect()
     .SelectSelfColumns();
@@ -82,6 +85,7 @@ ISelect _shadowSelect_shadowSelect = _table.ToQuery()
 >* DBShadow比Dapper只快3%
 >* 内存占优
 >* 由于MySql耗时几乎是Sqlite的100倍,执行代码是一样的(能快3%就很不容易了)
+>* MySql慢也与我本机资源限制有关,使用docker搭建MySql,也没用固态硬盘(固态硬盘用在系统盘)
 
 | Method         | Mean     | Error    | StdDev   | Ratio | RatioSD | Allocated | Alloc Ratio |
 |--------------- |---------:|---------:|---------:|------:|--------:|----------:|------------:|
@@ -157,8 +161,8 @@ Assert.Equal(100L, amount3);
 >* 在事务下查询余额为90
 >* 事务提交
 >* 再次查询账号1余额为90
->* 预编译能提高执行性能也稳定性
->* 再事务操作之前预编译很有必要
+>* 预编译能提高执行性能和稳定性
+>* 在事务操作之前预编译很有必要
 >* 预编译之后的结果对是否事务数据源都是一样的使用方式(也就是业务代码可以做到通用)
 
 ~~~csharp
@@ -238,6 +242,18 @@ Assert.Equal(90L, amount3);
 >* [婶可忍叔不可忍的AutoMapper,你还用吗?](https://www.cnblogs.com/xiangji/p/19059979)
 >* [如何使用PocoEmit.Mapper替代AutoMapper](https://www.cnblogs.com/xiangji/p/19062936)
 >* [PocoEmit遥遥领先于AutoMapper之打通充血模型的任督二脉](https://www.cnblogs.com/xiangji/p/19125327)
+
+#### 4. DBShadow为啥能比Dapper快
+>* Dapper通过正则表达式提取参数
+>* 而DBShadow从ShadowSql的语义中获取参数
+>* 对于ShadowSql参数本身就是个独立语义对象,很容易提取
+>* 从ShadowSql中也可以提取到字段名可以通过预编译进行加速
+>* DBShadow必须明确是否有参数,形参类型明确,这样才好提前优化
+>* DBShadow不支持动态类型作为参数和返回类型,也是为了提前编译优化
+>* DBShadow基于ShadowSql明确的语义
+>* DBShadow支持预编译
+>* 而Dapper基于sql的通用语法及各种方言,只能各种兼容,拖累了性能
+>* 当然也有ShadowSql和PocoEmit的高性能加持
 
 另外源码托管地址: https://github.com/donetsoftwork/DBShadow.net ，欢迎大家直接查看源码。
 gitee同步更新:https://gitee.com/donetsoftwork/DBShadow.net

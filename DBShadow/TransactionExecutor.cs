@@ -11,7 +11,7 @@ namespace DBShadow;
 /// </summary>
 /// <param name="builder"></param>
 /// <param name="source"></param>
-public class TransactionExecutor(ShadowBuilder builder, TransactionSource source)
+public class TransactionExecutor(IShadowBuilder builder, TransactionSource source)
     : ExecutorBase(builder, source)
     , ITransaction
 {

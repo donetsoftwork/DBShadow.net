@@ -24,14 +24,15 @@ public abstract class ExecuteTestBase(ITestOutputHelper output)
     private static readonly DictionaryProvider _provider = new DictionaryProvider(new Hashtable())
             .AddComponent<IDefineColumComponent>(new DefineSqliteColumComponent());
     private static readonly SqliteEngine _engine = new(new SqliteSelectComponent(), new SqlValueComponent("1", "0", "NULL"), _provider);
+    private static readonly StringDataSource _dataSource = new StringDataSource("Data Source=file::memory:;Cache=Shared", conn => new SqliteConnection(conn));
     /// <summary>
     /// 编译器
     /// </summary>
-    public static readonly ShadowBuilder SqliteBuilder = ShadowBuilder.CreateNoCache(_engine, Mapper.Default);
+    public static readonly ShadowBuilder SqliteBuilder = ShadowBuilder.Create(Mapper.Default, _engine, _dataSource);
     /// <summary>
     /// 数据源
     /// </summary>
-    public static readonly SqlSource SqliteSource = new(new StringDataSource("Data Source=file::memory:;Cache=Shared", conn => new SqliteConnection(conn)));
+    public static readonly SqlSource SqliteSource = new(_dataSource);
     /// <summary>
     /// 执行器
     /// </summary>

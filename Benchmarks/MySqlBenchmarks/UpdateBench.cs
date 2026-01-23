@@ -10,7 +10,7 @@ using MySqlBenchmarks.Models;
 
 namespace MySqlBenchmarks;
 
-[MemoryDiagnoser, SimpleJob(launchCount: 2, warmupCount: 10, iterationCount: 10, invocationCount: 100000)]
+[MemoryDiagnoser, SimpleJob(launchCount: 2, warmupCount: 10, iterationCount: 10, invocationCount: 1000)]
 public class UpdateBench : BenchBase
 {
     #region 配置

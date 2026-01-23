@@ -1,41 +1,23 @@
-using Hand.Cache;
-using PocoEmit.Configuration;
 using DBShadow.Execute;
-using ShadowSql.Engines;
+using Hand.Cache;
 using ShadowSql.Select;
+
 #if NET9_0_OR_GREATER
 using System.Threading;
 #endif
 
 namespace DBShadow.Cachers;
 
-internal class ParamQueryCacher(ISqlEngine engine, IMapperOptions options, int capacity = 128)
+internal class ParamQueryCacher(ShadowBuilder builder)
     : DictionaryCacher<ParamQueryCacheKey, object>()
 {
     #region 配置
-    private readonly ISqlEngine _engine = engine;
-    private readonly IMapperOptions _options = options;
-    /// <summary>
-    /// 映射配置
-    /// </summary>
-    public IMapperOptions Options
-        => _options;
-    private readonly int _capacity = capacity;
+    private readonly ShadowBuilder _builder = builder;
 #if NET9_0_OR_GREATER
     private readonly Lock _cacherLock = new();
 #else
     private readonly object _cacherLock = new();
 #endif
-    /// <summary>
-    /// 数据库引擎
-    /// </summary>
-    public ISqlEngine Engine
-        => _engine;
-    /// <summary>
-    /// 
-    /// </summary>
-    public int Capacity
-        => _capacity;
     #endregion
     /// <summary>
     /// 
@@ -53,7 +35,7 @@ internal class ParamQueryCacher(ISqlEngine engine, IMapperOptions options, int c
         {
             if (TryGetCache(in key, out query))
                 return query!;
-            query = _engine.BuildResultQuery<TParam, TEntity>(_options, select, _capacity);
+            query = _builder.BuildResult<TParam, TEntity>(select);
             Save(key, query);
         }
         return query;

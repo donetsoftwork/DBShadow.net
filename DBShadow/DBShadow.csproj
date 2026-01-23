@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Version>0.1.1.0-alpha</Version>
+    <Version>0.2.0.0-alpha</Version>
     <PackageId>DBShadow</PackageId>
     <Description>ORM</Description>
     <PackageTags>orm;sql-builder;sql-query</PackageTags>
@@ -27,16 +27,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="PocoEmit.Builders" Version="0.8.6-alpha" />
-    <PackageReference Include="PocoEmit" Version="0.8.6-alpha" />
-    <PackageReference Include="PocoEmit.Collections" Version="0.8.6-alpha" />
-    <PackageReference Include="PocoEmit.Mapper" Version="0.8.6-alpha" />
-    <PackageReference Include="Hand.Data" Version="0.2.1.2-alpha" />
+    <PackageReference Include="PocoEmit.Builders" Version="0.8.7-alpha" />
+    <PackageReference Include="PocoEmit" Version="0.8.7.2-alpha" />
+    <PackageReference Include="PocoEmit.Collections" Version="0.8.7-alpha" />
+    <PackageReference Include="PocoEmit.Mapper" Version="0.8.7-alpha" />
+    <PackageReference Include="Hand.Data" Version="0.2.2-alpha" />
     <PackageReference Include="ShadowSql.Core" Version="0.9.1-alpha" />
   </ItemGroup>
 
   <ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.0'">
     <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.1" />
   </ItemGroup>
-
+  <ItemGroup>
+    <InternalsVisibleTo Include="DBShadowTests" />
+  </ItemGroup>
 </Project>

@@ -22,7 +22,7 @@ public abstract class BenchBase
     protected readonly MydbContext _efContext;
     protected readonly DbDataSource _dataSource;
     protected readonly SqlSource _sqlSource;
-    protected readonly ShadowBuilder _builder;
+    protected readonly IShadowBuilder _builder;
     protected readonly ShadowExecutor _executor;
     protected readonly static TodoTable _table = new("Todo");
 
@@ -36,17 +36,16 @@ public abstract class BenchBase
         ISqlEngine engine = new SqliteEngine(new SqliteSelectComponent(), new SqlValueComponent("1", "0", "NULL"), provider);
         _dataSource = new StringDataSource("Data Source=file::memory:;Cache=Shared", conn => new SqliteConnection(conn));
         _sqlSource = new(_dataSource);
-
+        _builder = ShadowBuilder.CreateCache(Mapper.Default, engine, _dataSource);
         var services = new ServiceCollection()
             .AddDbContext<MydbContext>()
             .AddSingleton(engine)
             .AddSingleton(_dataSource)
             .AddSingleton(_sqlSource)
-            .AddSingleton(ShadowBuilder.CreateCache(engine, Mapper.Default))
+            .AddSingleton(_builder)
             .AddSingleton<ShadowExecutor>();
         var serviceProvider = services.BuildServiceProvider();
         _efContext = serviceProvider.GetRequiredService<MydbContext>();
-        _builder = serviceProvider.GetRequiredService<ShadowBuilder>();
         _executor = serviceProvider.GetRequiredService<ShadowExecutor>();
     }
     public Task CreateTableAsync()

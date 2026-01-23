@@ -1,11 +1,12 @@
+using DBShadow.Parameters;
 using PocoEmit;
 using PocoEmit.Builders;
 using PocoEmit.Collections.Visitors;
 using PocoEmit.Configuration;
 using PocoEmit.Members;
+using ShadowSql.Identifiers;
 using System;
 using System.Collections.Generic;
-using System.Data;
 using System.Data.Common;
 using System.Linq;
 using System.Linq.Expressions;
@@ -17,8 +18,37 @@ namespace DBShadow.Builders;
 /// <summary>
 /// 参数构造器
 /// </summary>
-public static class ParametersBuilder
+/// <param name="commandType"></param>
+/// <param name="parameterType"></param>
+/// <param name="factory"></param>
+/// <param name="commandTextProperty"></param>
+/// <param name="parametersProperty"></param>
+/// <param name="addParameterMethod"></param>
+public class CommandBuilder(Type commandType, Type parameterType, IParameterFactory factory, PropertyInfo commandTextProperty, PropertyInfo parametersProperty, MethodInfo addParameterMethod)
 {
+    #region 配置
+    private readonly Type _commandType = commandType;
+    private readonly Type _parameterType = parameterType;
+    private readonly IParameterFactory _factory = factory;
+    private readonly PropertyInfo _commandTextProperty = commandTextProperty;
+    private readonly PropertyInfo _parametersProperty = parametersProperty;
+    private readonly MethodInfo _addParameterMethod = addParameterMethod;
+    /// <summary>
+    /// 命令类型
+    /// </summary>
+    public Type CommandType 
+        => _commandType;
+    /// <summary>
+    /// 参数类型
+    /// </summary>
+    public Type ParameterType
+        => _parameterType;
+    /// <summary>
+    /// CommandText
+    /// </summary>
+    public PropertyInfo CommandTextProperty
+        => _commandTextProperty;
+    #endregion
     /// <summary>
     /// 构造参数
     /// </summary>
@@ -30,19 +60,19 @@ public static class ParametersBuilder
     /// <param name="collect"></param>
     /// <returns></returns>
     /// <exception cref="MissingMemberException"></exception>
-    public static ParameterExpression Build<TParam>(IEmitBuilder builder, Expression command, IMapperOptions options, IEnumerable<string> parameterNames, IDictionary<string, string> collect)
+    public ParameterExpression Build<TParam>(IEmitBuilder builder, Expression command, IMapperOptions options, IEnumerable<string> parameterNames, IDictionary<string, string> collect)
     {
         var param = builder.Declare<TParam>("param");
         var members = options.MemberCacher.Get(typeof(TParam)).EmitReaders.Values;
         var matcher = options.Recognizer.Matcher;
-        var parameters = builder.Declare<DbParameterCollection>("parameters");
+        var parameters = builder.Declare(_parametersProperty.PropertyType, "parameters");
         // var parameters = command.Parameters;
-        builder.Assign(parameters, Expression.Property(command, _parametersProperty));
+        builder.Assign(parameters, Expression.Property(EmitHelper.CheckType(command, _commandType), _parametersProperty));
         foreach (var parameterName in parameterNames)
         {
             var member = members.FirstOrDefault(m => matcher.Match(m.Name, parameterName))
                 ?? throw new MissingMemberException(parameterName);
-            CreateParameter(builder, command, parameters, Expression.Constant(parameterName), member.Read(param));
+            AddParameter(builder, parameters, _factory.Create(builder, parameterName, member.Read(param)));
         }
         //BuildCollect(builder, command, param);
         if (collect.Count == 0)
@@ -59,7 +89,7 @@ public static class ParametersBuilder
             var member = members.FirstOrDefault(m => matcher.Match(m.Name, parameterName))
                 ?? throw new MissingMemberException(parameterName);
             var placeHold = Expression.Constant(collect[parameterName]!, typeof(string));
-            var travel = TraveItems(builder, command, param, member, parameterName, placeHold, parameters, items);
+            var travel = TraveItems(builder, param, member, parameterName, placeHold, parameters, items);
             builder.Add(travel);
             builder.Assign(sql, Expression.Call(null, _replaceItemsMethod, sql, placeHold, items));
         }
@@ -71,7 +101,6 @@ public static class ParametersBuilder
     /// 遍历子参数
     /// </summary>
     /// <param name="builder"></param>
-    /// <param name="command"></param>
     /// <param name="param"></param>
     /// <param name="member"></param>
     /// <param name="parameterName"></param>
@@ -80,7 +109,7 @@ public static class ParametersBuilder
     /// <param name="items"></param>
     /// <returns></returns>
     /// <exception cref="MissingMemberException"></exception>
-    public static Expression TraveItems(IEmitBuilder builder, Expression command, Expression param, IEmitMemberReader member, string parameterName, Expression placeHold, Expression parameters, Expression items)
+    public Expression TraveItems(IEmitBuilder builder, Expression param, IEmitMemberReader member, string parameterName, Expression placeHold, Expression parameters, Expression items)
     {
         var valuesType = member.ValueType;
         var values = builder.Declare(valuesType, "values");
@@ -96,20 +125,20 @@ public static class ParametersBuilder
         Expression travel;
         if (valuesType.IsArray)
         {
-            travel = ArrayVisitor.Travel(builder, values, (index, item) => CheckIndex(itemScope, command, parameters, items, prefix, placeHold, index, item));
+            travel = ArrayVisitor.Travel(builder, values, (index, item) => CheckIndex(itemScope, _factory.GetCollectBuilder(item.Type), parameters, items, prefix, placeHold, index, item));
         }
         else if (container.DictionaryCacher.Validate(valuesType, out var dictionaryBundle))
         {
             var sourceVisitor = container.VisitorCacher.GetByDictionary(valuesType, dictionaryBundle);
-            travel = sourceVisitor.Travel(builder, values, (item) => CheckEnumerable(itemScope, command, parameters, items, prefix, placeHold, item));
+            travel = sourceVisitor.Travel(builder, values, (item) => CheckEnumerable(itemScope, _factory.GetCollectBuilder(item.Type), parameters, items, prefix, placeHold, item));
         }
         else if (container.ListCacher.Validate(valuesType, out var listBundle))
         {
-            travel = ListVisitor.Travel(builder, values, listBundle.Count, listBundle.Items, (index, item) => CheckIndex(itemScope, command, parameters, items, prefix, placeHold, index, item));
+            travel = ListVisitor.Travel(builder, values, listBundle.Count, listBundle.Items, (index, item) => CheckIndex(itemScope, _factory.GetCollectBuilder(item.Type), parameters, items, prefix, placeHold, index, item));
         }
         else if (container.EnumerableCacher.Validate(valuesType, out var enumerableBundle))
         {
-            travel = EnumerableVisitor.Travel(builder, values, enumerableBundle.ElementType, enumerableBundle.EnumeratorType, enumerableBundle.GetEnumeratorMethod, enumerableBundle.MoveNextMethod, enumerableBundle.CurrentProperty, (item) => CheckEnumerable(itemScope, command, parameters, items, prefix, placeHold, item));
+            travel = EnumerableVisitor.Travel(builder, values, enumerableBundle.ElementType, enumerableBundle.EnumeratorType, enumerableBundle.GetEnumeratorMethod, enumerableBundle.MoveNextMethod, enumerableBundle.CurrentProperty, (item) => CheckEnumerable(itemScope, _factory.GetCollectBuilder(item.Type), parameters, items, prefix, placeHold, item));
         }
         else
         {
@@ -121,7 +150,7 @@ public static class ParametersBuilder
     /// 通过索引遍历
     /// </summary>
     /// <param name="itemScope"></param>
-    /// <param name="command"></param>
+    /// <param name="parameterBuilder"></param>
     /// <param name="parameters"></param>
     /// <param name="items"></param>
     /// <param name="prefix"></param>
@@ -129,13 +158,11 @@ public static class ParametersBuilder
     /// <param name="index"></param>
     /// <param name="item"></param>
     /// <returns></returns>
-    public static Expression CheckIndex(EmitScopeBuilder itemScope, Expression command, Expression parameters, Expression items, Expression prefix, Expression placeHold, Expression index, Expression item)
+    public Expression CheckIndex(EmitScopeBuilder itemScope, ICollectParameterBuilder parameterBuilder, Expression parameters, Expression items, Expression prefix, Expression placeHold, Expression index, Expression item)
     {
-        //var name = builder.Declare<string>("name");
-        //builder.Assign(name, Expression.Call(null, _getItemParameterNameMethod, prefix, index));
-        // var name = prefix + i;
-        // var value = item;        
-        CreateParameter(itemScope, command, parameters, Expression.Call(null, _getItemParameterNameMethod, prefix, index), item);
+        // var parameter = parameterFactory.CreateIndex(prefix, index, item);
+        // parameters.Add(parameter);     
+        AddParameter(itemScope, parameters, parameterBuilder.CreateIndex(itemScope, prefix, index, item));
         //items.Add(placeHold).Add(index);
         itemScope.Add(Expression.Call(null, _checkItemMethod, items, placeHold, index));
         return itemScope.Create();
@@ -144,24 +171,22 @@ public static class ParametersBuilder
     /// 遍历
     /// </summary>
     /// <param name="itemScope"></param>
-    /// <param name="command"></param>
+    /// <param name="parameterBuilder"></param>
     /// <param name="parameters"></param>
     /// <param name="items"></param>
     /// <param name="prefix"></param>
     /// <param name="placeHold"></param>
     /// <param name="item"></param>
     /// <returns></returns>
-    public static Expression CheckEnumerable(EmitScopeBuilder itemScope, Expression command, Expression parameters, Expression items, Expression prefix, Expression placeHold, Expression item)
+    public Expression CheckEnumerable(EmitScopeBuilder itemScope, ICollectParameterBuilder parameterBuilder, Expression parameters, Expression items, Expression prefix, Expression placeHold, Expression item)
     {
         var builder = itemScope.Owner;
         // var index = 0;
         var index = builder.Declare<int>("index");
         builder.Assign(index, Expression.Constant(0));
-        //var name = builder.Declare<string>("name");
-        //builder.Assign(name, Expression.Call(null, _getItemParameterNameMethod, prefix, index));
-        // var name = prefix + i;
-        // var value = item;        
-        CreateParameter(itemScope, command, parameters, Expression.Call(null, _getItemParameterNameMethod, prefix, index), item);
+        // var parameter = parameterFactory.CreateIndex(prefix, index, item);
+        // parameters.Add(parameter);     
+        AddParameter(itemScope, parameters, parameterBuilder.CreateIndex(itemScope, prefix, index, item));
         //items.Add(placeHold).Add(index);
         itemScope.Add(Expression.Call(null, _checkItemMethod, items, placeHold, index));
         // i++;
@@ -169,35 +194,16 @@ public static class ParametersBuilder
         return itemScope.Create();
     }
     /// <summary>
-    /// 构造参数
+    /// 添加参数
     /// </summary>
     /// <param name="builder"></param>
-    /// <param name="command"></param>
     /// <param name="parameters"></param>
-    /// <param name="name"></param>
-    /// <param name="value"></param>
-    public static void CreateParameter(IEmitBuilder builder, Expression command, Expression parameters, Expression name, Expression value)
+    /// <param name="parameter"></param>
+    public void AddParameter(IEmitBuilder builder, Expression parameters, Expression parameter)
     {
-        // var parameter = command.CreateParameter();
-        var parameter = builder.Temp<DbParameter>(Expression.Call(command, _createParameterMethod));
-        var dbType = CheckDbType(value.Type);
-        //  parameter.DbType = dbType;
-        builder.Add(Expression.Call(parameter, _setParameterDbType, Expression.Constant(dbType)));
-        // parameter.ParameterName = name;
-        builder.Add(Expression.Call(parameter, _setParameterNameMethod, name));
-        // parameter.Value = value;
-        builder.Add(Expression.Call(parameter, _setParameterValueMethod, EmitHelper.CheckType(value, typeof(object))));
         // parameters.Add(parameter);
         builder.Add(Expression.Call(parameters, _addParameterMethod, parameter));
     }
-    /// <summary>
-    /// 获取子参数名
-    /// </summary>
-    /// <param name="prefix"></param>
-    /// <param name="index"></param>
-    /// <returns></returns>
-    public static string GetItemParameterName(string prefix, int index)
-        => prefix + index.ToString();
     /// <summary>
     /// 拼接子参数
     /// </summary>
@@ -228,48 +234,59 @@ public static class ParametersBuilder
         return sql.Replace(placeHold, items.ToString());
     }
     /// <summary>
-    /// 获取数据库类型
+    /// 创建命令构造器
     /// </summary>
-    /// <param name="valueType"></param>
+    /// <param name="commandType"></param>
+    /// <param name="parameterType"></param>
+    /// <param name="factory"></param>
     /// <returns></returns>
-    public static DbType CheckDbType(Type valueType)
+    internal static CommandBuilder Create(Type commandType, Type parameterType, IParameterFactory factory)
     {
-        if (valueType.IsArray)
-            return DbType.Binary;
-        var typeCode = Type.GetTypeCode(valueType);
-        return typeCode switch
-        {
-            TypeCode.Byte => DbType.Byte,
-            TypeCode.SByte => DbType.SByte,
-            TypeCode.Int16 => DbType.Int16,
-            TypeCode.UInt16 => DbType.UInt16,
-            TypeCode.Int32 => DbType.Int32,
-            TypeCode.UInt32 => DbType.UInt32,
-            TypeCode.Int64 => DbType.Int64,
-            TypeCode.UInt64 => DbType.UInt64,
-            TypeCode.Single => DbType.Single,
-            TypeCode.Double => DbType.Double,
-            TypeCode.Decimal => DbType.Decimal,
-            TypeCode.Boolean => DbType.Boolean,
-            TypeCode.String => DbType.String,
-            TypeCode.Char => DbType.StringFixedLength,
-            TypeCode.DateTime => DbType.DateTime,
-            _ => DbType.Object,
-        };
+        var bindings = BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        var commandTextProperty = commandType.GetProperty("CommandText", bindings) ?? _commandTextProperty0;
+        var parametersProperty = commandType.GetProperty("Parameters", bindings) ?? _parametersProperty0;
+        var parametersType = parametersProperty.PropertyType;
+        var addParameterMethod = parametersType.GetMethod("Add", [parameterType]) ?? _addParameterMethod0;
+        return new CommandBuilder(commandType, parameterType, factory, commandTextProperty, parametersProperty, addParameterMethod);
     }
+    /// <summary>
+    /// 创建命令构造器
+    /// </summary>
+    /// <param name="command"></param>
+    /// <param name="parameterType"></param>
+    /// <returns></returns>
+    internal static CommandBuilder Create(DbCommand command, Type parameterType)
+         => Create(command.GetType(), parameterType, ParameterFactory.Create(command, parameterType));
+    /// <summary>
+    /// 创建命令构造器
+    /// </summary>
+    /// <param name="command"></param>
+    /// <param name="parameter"></param>
+    /// <returns></returns>
+    internal static CommandBuilder Create(DbCommand command, DbParameter parameter)
+        => Create(command, parameter.GetType());
+    /// <summary>
+    /// 创建命令构造器
+    /// </summary>
+    /// <param name="command"></param>
+    /// <param name="factory"></param>
+    /// <returns></returns>
+    internal static CommandBuilder Create(DbCommand command, IParameterFactory factory)
+        => Create(command.GetType(), command.CreateParameter().GetType(), factory);
+    /// <summary>
+    /// 创建命令构造器
+    /// </summary>
+    /// <param name="command"></param>
+    /// <returns></returns>
+    public static CommandBuilder Create(DbCommand command)
+        => Create(command, command.CreateParameter());
     #region 反射
     private static readonly PropertyInfo
-        _commandTextProperty = EmitHelper.GetPropertyInfo((DbCommand command) => command.CommandText),
-        _parametersProperty = EmitHelper.GetPropertyInfo((DbCommand command) => command.Parameters);
+        _commandTextProperty0 = EmitHelper.GetPropertyInfo((DbCommand command) => command.CommandText),
+        _parametersProperty0 = EmitHelper.GetPropertyInfo((DbCommand command) => command.Parameters);
     private static readonly MethodInfo
-        _addParameterMethod = EmitHelper.GetActionMethodInfo((DbParameterCollection parameters, DbParameter parameter) => parameters.Add(parameter)),
-        _createParameterMethod = EmitHelper.GetActionMethodInfo((DbCommand command) => command.CreateParameter()),
-        _setParameterDbType = EmitHelper.GetPropertyInfo((DbParameter parameter) => parameter.DbType).SetMethod!,
-        _setParameterNameMethod = EmitHelper.GetPropertyInfo((DbParameter parameter) => parameter.ParameterName).SetMethod!,
-        _setParameterValueMethod = EmitHelper.GetPropertyInfo((DbParameter parameter) => parameter.Value).SetMethod!,
-        _getItemParameterNameMethod = EmitHelper.GetActionMethodInfo(() => GetItemParameterName("Id", 1)),
+        _addParameterMethod0 = EmitHelper.GetActionMethodInfo((DbParameterCollection parameters, DbParameter parameter) => parameters.Add(parameter)),
         _checkItemMethod = EmitHelper.GetActionMethodInfo((StringBuilder items) => CheckItem(items, "@Id", 1)),
         _replaceItemsMethod = EmitHelper.GetActionMethodInfo((string sql, StringBuilder items) => ReplaceItems(sql, "@Id", items));
     #endregion
-
 }

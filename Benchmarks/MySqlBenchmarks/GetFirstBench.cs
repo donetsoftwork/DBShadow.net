@@ -106,7 +106,6 @@ public class GetFirstBench : BenchBase
         await new SingleInsert(_table)
             .InsertSelfColumns()
             .ExecuteAsync(_executor, _todo);
-
     }
     [GlobalCleanup]
     public async Task Cleanup()

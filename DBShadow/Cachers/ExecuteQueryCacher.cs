@@ -9,33 +9,16 @@ using System.Threading;
 
 namespace DBShadow.Cachers;
 
-internal class ExecuteQueryCacher(ISqlEngine engine, IMapperOptions options, int capacity = 128)
+internal class ExecuteQueryCacher(ShadowBuilder builder)
     : DictionaryCacher<TypedSqlCacheKey, object>()
 {
     #region 配置
-    private readonly ISqlEngine _engine = engine;
-    private readonly IMapperOptions _options = options;
-    /// <summary>
-    /// 映射配置
-    /// </summary>
-    public IMapperOptions Options
-        => _options;
-    private readonly int _capacity = capacity;
+    private readonly ShadowBuilder _builder = builder;
 #if NET9_0_OR_GREATER
     private readonly Lock _cacherLock = new();
 #else
     private readonly object _cacherLock = new();
 #endif
-    /// <summary>
-    /// 数据库引擎
-    /// </summary>
-    public ISqlEngine Engine
-        => _engine;
-    /// <summary>
-    /// 
-    /// </summary>
-    public int Capacity
-        => _capacity;
     #endregion
     /// <summary>
     /// 
@@ -52,7 +35,7 @@ internal class ExecuteQueryCacher(ISqlEngine engine, IMapperOptions options, int
         {
             if (TryGetCache(in key, out query))
                 return query!;
-            query = _engine.BuildResultQuery<TEntity>(_options, select, _capacity);
+            query = _builder.BuildResult<TEntity>(select);
             Save(key, query);
         }
         return query;

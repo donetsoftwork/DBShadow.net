@@ -5,7 +5,14 @@ GetFirstBench getFirstBench = new();
 await getFirstBench.Setup();
 //var item1 = await getFirstBench.EF();
 //var item2 = await getFirstBench.Dapper();
-//var item3 = await getFirstBench.ShadowCompiled();
+var item3 = await getFirstBench.ShadowCompiled();
 //Console.ReadLine();
-BenchmarkRunner.Run<GetFirstBench>();
+//CollectParameterBench collectParameterBench = new();
+//collectParameterBench.Setup();
+//collectParameterBench.Builder();
+
+
+//BenchmarkRunner.Run<GetFirstBench>();
 //BenchmarkRunner.Run<UpdateBench>();
+//BenchmarkRunner.Run<ParameterBench>();
+//BenchmarkRunner.Run<CollectParameterBench>();

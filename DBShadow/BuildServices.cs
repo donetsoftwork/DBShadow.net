@@ -17,7 +17,7 @@ public static partial class CompileServices
     /// <param name="sql">sql</param>
     /// <param name="builder">编译器</param>
     /// <returns></returns>
-    public static NonQuery Build(this IExecuteSql sql, ShadowBuilder builder)
+    public static NonQuery Build(this IExecuteSql sql, IShadowBuilder builder)
         => builder.BuildQuery(sql);
     /// <summary>
     /// 异步执行编译
@@ -25,7 +25,7 @@ public static partial class CompileServices
     /// <param name="sql">sql</param>
     /// <param name="builder">执行器</param>
     /// <returns></returns>
-    public static NonQuery<TParam> Build<TParam>(this IExecuteSql sql, ShadowBuilder builder)
+    public static NonQuery<TParam> Build<TParam>(this IExecuteSql sql, IShadowBuilder builder)
         => builder.BuildQuery<TParam>(sql);
     #endregion
     #region BuildScalar
@@ -35,7 +35,7 @@ public static partial class CompileServices
     /// <param name="select"></param>
     /// <param name="builder"></param>
     /// <returns></returns>
-    public static Scalar BuildScalar(this ISelect select, ShadowBuilder builder)
+    public static Scalar BuildScalar(this ISelect select, IShadowBuilder builder)
         => builder.BuildScalar(select);
     /// <summary>
     /// 获取第一行第一列编译
@@ -44,7 +44,7 @@ public static partial class CompileServices
     /// <param name="select"></param>
     /// <param name="builder"></param>
     /// <returns></returns>
-    public static ParamScalar<TParam> BuildScalar<TParam>(this ISelect select, ShadowBuilder builder)
+    public static ParamScalar<TParam> BuildScalar<TParam>(this ISelect select, IShadowBuilder builder)
          => builder.BuildScalar<TParam>(select);
     #endregion
     #region BuildCounter
@@ -55,7 +55,7 @@ public static partial class CompileServices
     /// <param name="view"></param>
     /// <param name="builder"></param>
     /// <returns></returns>
-    public static Counter BuildCounter(this ITableView view, ShadowBuilder builder)
+    public static Counter BuildCounter(this ITableView view, IShadowBuilder builder)
         => builder.BuildCounter(view);
     /// <summary>
     /// 计数编译
@@ -64,7 +64,7 @@ public static partial class CompileServices
     /// <param name="view"></param>
     /// <param name="builder"></param>
     /// <returns></returns>
-    public static ParamCounter<TParam> BuildCounter<TParam>(this ITableView view, ShadowBuilder builder)
+    public static ParamCounter<TParam> BuildCounter<TParam>(this ITableView view, IShadowBuilder builder)
         => builder.BuildCounter<TParam>(view);
     #endregion
     #region ISelect
@@ -74,7 +74,7 @@ public static partial class CompileServices
     /// <param name="select"></param>
     /// <param name="builder"></param>
     /// <returns></returns>
-    public static Counter BuildCounter(this ISelect select, ShadowBuilder builder)
+    public static Counter BuildCounter(this ISelect select, IShadowBuilder builder)
         => builder.BuildCounter(select.Original);
     /// <summary>
     /// 计数编译
@@ -83,7 +83,7 @@ public static partial class CompileServices
     /// <param name="select"></param>
     /// <param name="builder"></param>
     /// <returns></returns>
-    public static ParamCounter<TParam> BuildCounter<TParam>(this ISelect select, ShadowBuilder builder)
+    public static ParamCounter<TParam> BuildCounter<TParam>(this ISelect select, IShadowBuilder builder)
         => builder.BuildCounter<TParam>(select.Original);
     #endregion
     #endregion
@@ -94,7 +94,7 @@ public static partial class CompileServices
     /// <param name="select"></param>
     /// <param name="builder"></param>
     /// <returns></returns>
-    public static IQuery<TEntity> BuildQuery<TEntity>(this ISelect select, ShadowBuilder builder)
+    public static IQuery<TEntity> BuildQuery<TEntity>(this ISelect select, IShadowBuilder builder)
         => builder.BuildResult<TEntity>(select);
     /// <summary>
     /// 获取多行
@@ -104,7 +104,7 @@ public static partial class CompileServices
     /// <param name="select"></param>
     /// <param name="builder"></param>
     /// <returns></returns>
-    public static IParamQuery<TParam, TEntity> BuildQuery<TParam, TEntity>(this ISelect select, ShadowBuilder builder)
+    public static IParamQuery<TParam, TEntity> BuildQuery<TParam, TEntity>(this ISelect select, IShadowBuilder builder)
         => builder.BuildResult<TParam, TEntity>(select);
     #endregion
 }

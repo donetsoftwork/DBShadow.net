@@ -1,41 +1,23 @@
-using Hand.Cache;
-using PocoEmit.Configuration;
 using DBShadow.Execute;
-using ShadowSql.Engines;
+using Hand.Cache;
 using ShadowSql.Identifiers;
+
 #if NET9_0_OR_GREATER
 using System.Threading;
 #endif
 
 namespace DBShadow.Cachers;
 
-internal class ParamCounterCacher(ISqlEngine engine, IMapperOptions options, int capacity = 128)
+internal class ParamCounterCacher(ShadowBuilder builder)
     : DictionaryCacher<TypedSqlCacheKey, SqlHelper>()
 {
     #region 配置
-    private readonly ISqlEngine _engine = engine;
-    private readonly IMapperOptions _options = options;
-    /// <summary>
-    /// 映射配置
-    /// </summary>
-    public IMapperOptions Options
-        => _options;
-    private readonly int _capacity = capacity;
+    private readonly ShadowBuilder _builder = builder;
 #if NET9_0_OR_GREATER
     private readonly Lock _cacherLock = new();
 #else
     private readonly object _cacherLock = new();
 #endif
-    /// <summary>
-    /// 数据库引擎
-    /// </summary>
-    public ISqlEngine Engine
-        => _engine;
-    /// <summary>
-    /// 
-    /// </summary>
-    public int Capacity
-        => _capacity;
     #endregion
     /// <summary>
     /// 编译
@@ -52,7 +34,7 @@ internal class ParamCounterCacher(ISqlEngine engine, IMapperOptions options, int
         {
             if (TryGetCache(in key, out counter))
                 return counter!;
-            counter = _engine.BuildCounter<TParam>(_options, view, _capacity);
+            counter = _builder.BuildCounter<TParam>(view);
             Save(key, counter);
         }
         return counter!;

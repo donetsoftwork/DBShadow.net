@@ -10,7 +10,7 @@ namespace DBShadow;
 /// </summary>
 /// <param name="builder"></param>
 /// <param name="source"></param>
-public class ShadowExecutor(ShadowBuilder builder, SqlSource source)
+public class ShadowExecutor(IShadowBuilder builder, SqlSource source)
     : ExecutorBase(builder, source)
 {
     #region 配置
