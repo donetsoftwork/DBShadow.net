@@ -1,7 +1,7 @@
 # DBShadow.net之简单查询
 
-## 一、简单查询
-### 1. 先看一下简单查询的例子
+## 一、简化查询
+### 1. 先看一下查询的例子
 ~~~csharp
 /// <summary>
 /// 账户获取服务
@@ -29,14 +29,14 @@ public class AccountGetService(AccountTable table, IShadowBuilder builder)
 }
 ~~~
 
-### 2. 调用也很简单
+### 2. 调用方式如下
 ~~~csharp
 var account = await accountGetService.GetAsync(new Account { Id = 1L });
 ~~~
 
-### 3. 这个例子我们可以更简单一点
->* 参数直接使用Id
->* 很大一部分操作都只有一个参数
+### 3. 这个例子我们可以简化一下
+>* 参数直接使用Id(类型由Account简化为long)
+>* 很大一部分数据库操作都只有一个参数(GetById、GetByName等)
 >* 为此定义一个含单个属性类有点浪费
 >* 按上面的例子使用实体类作为参数也感觉怪怪的
 >* DBShadow.net支持这种简化操作
@@ -60,7 +60,7 @@ var account = await accountGetService.GetAsync(1L);
 ~~~
 
 ### 4. 特别注意不要在Dapper中这样使用
->* Dapper中不支持这种简化操作
+>* Dapper是不支持这种简化操作
 >* 以下Dapper错误示例会抛出异常
 >* System.InvalidOperationException:“Must add values for the following parameters: @Id”
 
@@ -72,11 +72,11 @@ var first = await conn.QueryFirstOrDefaultAsync<Todo>(sql, 1L);
 
 ## 二、 集合参数也支持简化操作
 ### 1. IN查询简化的例子
->* In的参数化名是可选和前面例子的Equal是一样的,默认字段名
+>* In的参数名是可选和前面例子的Equal是一样的,默认字段名
 >* In查询的实参支持数组、集合及字典
->* 只有In一个集合参数是支持直接传数组、集合或字典
+>* 只有In一个集合参数时支持直接传数组、集合或字典
 >* 这时参数名(eg: AccountIds)就无所谓取什么名了
->* 因为不需要反射获取属性值了
+>* 因为不需要按参数名反射获取属性了
 
 ~~~csharp
 /// <summary>
@@ -107,19 +107,16 @@ public class AccountBatchService(AccountTable table, IShadowBuilder builder)
 
 ### 2. 以上调用的例子如下
 ~~~csharp
-[Fact]
-public async Task Batch()
+var count = 0;
+var service = new AccountBatchService(table, builder);
+var list = service.GetAsync([1L, 2L, 3L]);
+await foreach (var item in list)
 {
-    var count = 0;
-    var service = new AccountBatchService(table, builder);
-    var list = service.GetAsync([1L, 2L, 3L]);
-    await foreach (var item in list)
-    {
-        _output.WriteLine($"{item.Id}:{item.Amount}");
-        count++;
-    }
-    Assert.Equal(3, count);
+    _output.WriteLine($"{item.Id}:{item.Amount}");
+    count++;
 }
+Assert.Equal(3, count);
+
 // 1:100
 // 2:200
 // 3:300

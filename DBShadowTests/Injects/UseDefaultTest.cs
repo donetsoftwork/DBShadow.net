@@ -14,7 +14,7 @@ public class UseDefaultTest(ITestOutputHelper output)
     private static readonly AccountTable _table = new();
     private static readonly AccountCreateService<Account> _createService = new(_table, _builder);
     private static readonly AccountGetService<long, Account> _accountService = new(_table, _builder);
-    private static readonly AccountGetService<Account, AccountModify> _accountService2 = new(_table, _builder);
+    private static readonly AccountGetService<long, AccountModify> _accountService2 = new(_table, _builder);
     private static readonly AccountModifyService<Account> _modifyService = new(_table, _builder);
 
     [Fact]
@@ -27,7 +27,7 @@ public class UseDefaultTest(ITestOutputHelper output)
         var accountNew = new Account { Id = 1L, Amount = 1000L };
         await _createService.CreateAsync(accountNew);
 
-        var accountModify = await _accountService2.GetAsync(accountNew);
+        var accountModify = await _accountService2.GetAsync(1L);
         Assert.NotNull(accountModify);
         Assert.Equal(1L, accountModify.Id);
         Assert.Equal(1000L, accountModify.Amount);
