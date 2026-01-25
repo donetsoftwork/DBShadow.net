@@ -42,13 +42,14 @@ public class GetFirstBench : BenchBase
     {
         await using var conn = _dataSource.CreateConnection();
         var sql = "SELECT \"Id\",\"Title\",\"Content\",\"Done\",\"LastTime\" FROM \"Todo\" WHERE \"Id\"=@Id";
-        var first = await conn.QueryFirstOrDefaultAsync<Todo>(sql, _todo);
+        // System.InvalidOperationException:“Must add values for the following parameters: @Id”
+        var first = await conn.QueryFirstOrDefaultAsync<Todo>(sql, _todo.Id);
         return first;
     }
     [Benchmark]
     public async Task<Todo?> Shadow()
     {
-        var first = await _shadowSelect.GetFirstAsync<Todo, Todo?>(_executor, _todo);
+        var first = await _shadowSelect.GetFirstAsync<long, Todo?>(_executor, _todo.Id);
         return first;
     }
     [Benchmark]

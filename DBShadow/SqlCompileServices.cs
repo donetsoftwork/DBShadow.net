@@ -158,7 +158,7 @@ public static partial class CompileServices
     /// <param name="parameterNames"></param>
     /// <param name="collect"></param>
     /// <returns></returns>
-    public static Action<DbCommand, TParam> BuildPrepareAction<TParam>(this IMapperOptions options, CommandBuilder commandBuilder, IEnumerable<string> parameterNames, IDictionary<string, string> collect)
+    public static Action<DbCommand, TParam> BuildPrepareAction<TParam>(this IMapperOptions options, CommandBuilder commandBuilder, IReadOnlyCollection<string> parameterNames, IDictionary<string, string> collect)
     {
         var command = Expression.Parameter(typeof(DbCommand), "command");
         var actionBuilder = new ArgumentBuilder(command);

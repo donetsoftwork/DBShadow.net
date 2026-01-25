@@ -31,7 +31,8 @@ public class NonQuery<TParam>(string commandText, Action<DbCommand, TParam> prep
         using var commandWrapped = source.CreateCommand(_commandText);
 #endif
         var command = commandWrapped.Original;
-        Prepare(command, param);
+        //Prepare(command, param);
+        _prepareAction(command, param);
         return await source.ExecuteNonQueryAsync(command, token)
             .ConfigureAwait(false);
     }

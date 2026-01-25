@@ -151,6 +151,8 @@ class ShadowCachedBuilder(ShadowBuilder original)
 >* SqliteParameter也没有Clone方法
 
 ### 2. SqlParameter可以复制,但性能不佳
+>* SqlParameter(Mssql)实现了ICloneable接口
+
 #### 2.1 测试代码如下
 ~~~csharp
 private readonly SqlCommand _command = new(); 
@@ -504,8 +506,8 @@ var compiled = select.BuildQuery<Todo, Todo>(builder);
 
 #### 2.1 参数处理生成如下代码
 >* cached是预先构造好作为常量的参数缓存
->* 很明显如果Clone比new更变快的话,这个代码会更高效
->* Mysql下此方法耗时为原来的20%
+>* 很明显如果Clone比new更快的话,这个代码会更高效
+>* Mysql下此方法耗时为原来的20%(也就是性能提高4倍)
 
 ~~~csharp
 (DbCommand command, Todo param) =>

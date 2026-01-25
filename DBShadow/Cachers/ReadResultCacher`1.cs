@@ -3,7 +3,6 @@ using PocoEmit.Configuration;
 using ShadowSql.Identifiers;
 using System;
 using System.Data.Common;
-
 #if NET9_0_OR_GREATER
 using System.Threading;
 #endif
@@ -18,6 +17,7 @@ namespace DBShadow.Cachers;
 /// <param name="fields"></param>
 public class ReadResultCacher<TEntity>(IMapperOptions mapper, IFieldView[] fields)
 {
+    #region 配置
     private readonly IMapperOptions _mapper = mapper;
     private readonly IFieldView[] _fields = fields;
     private Func<DbDataReader, TEntity>? _readFunc;
@@ -26,6 +26,12 @@ public class ReadResultCacher<TEntity>(IMapperOptions mapper, IFieldView[] field
 #else
     private readonly object _cacherLock = new();
 #endif
+    /// <summary>
+    /// 读取委托
+    /// </summary>
+    public Func<DbDataReader, TEntity>? ReadFunc
+        => _readFunc;
+    #endregion
     /// <summary>
     /// 获取读取结果委托
     /// </summary>

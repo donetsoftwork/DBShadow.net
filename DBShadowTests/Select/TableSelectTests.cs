@@ -155,7 +155,7 @@ public class TableSelectTests(ITestOutputHelper output)
     /// </summary>
     /// <returns></returns>
     [Fact]
-    public async Task ParamAge()
+    public async Task Param()
     {
         await using var resource = new StudentTableResource(SqliteExecutor);
         await resource.InitAsync();
@@ -173,6 +173,25 @@ public class TableSelectTests(ITestOutputHelper output)
     class Q
     {
         public int Age { get; set; }
+    }
+    /// <summary>
+    /// 参数化查询
+    /// </summary>
+    /// <returns></returns>
+    [Fact]
+    public async Task PrimitiveParam()
+    {
+        await using var resource = new StudentTableResource(SqliteExecutor);
+        await resource.InitAsync();
+
+        var table = new StudentTable("Students");
+        var query = new TableSqlQuery(table)
+            .Where(table.Age.Equal());
+        var count = await query.CountAsync(SqliteExecutor, 10);
+        Assert.True(count > 0);
+        var select = new TableSelect(query);
+        var students = select.QueryAsync<int, Student>(SqliteExecutor, 10);
+        await Any(students);
     }
     /// <summary>
     /// 表定义列查询

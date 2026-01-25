@@ -2,6 +2,11 @@ using DBShadow.Execute;
 using ShadowSql.Fragments;
 using ShadowSql.Identifiers;
 using ShadowSql.Select;
+#if NET7_0_OR_GREATER
+using System.Data.Common;
+#else
+using DbDataSource = Hand.Data.StringDataSource;
+#endif
 
 namespace DBShadow;
 
@@ -10,6 +15,10 @@ namespace DBShadow;
 /// </summary>
 public interface IShadowBuilder
 {
+    /// <summary>
+    /// 数据源
+    /// </summary>
+    DbDataSource DataSource { get; }
     /// <summary>
     /// 转化为执行器
     /// </summary>

@@ -1,7 +1,6 @@
 using DBShadow;
 using Hand.Data;
 using Microsoft.Data.Sqlite;
-using Microsoft.VisualStudio.TestPlatform.Utilities;
 using PocoEmit;
 using Shadow.DDL.Components;
 using Shadow.DDL.Schemas;
@@ -23,12 +22,12 @@ public abstract class ExecuteTestBase(ITestOutputHelper output)
 
     private static readonly DictionaryProvider _provider = new DictionaryProvider(new Hashtable())
             .AddComponent<IDefineColumComponent>(new DefineSqliteColumComponent());
-    private static readonly SqliteEngine _engine = new(new SqliteSelectComponent(), new SqlValueComponent("1", "0", "NULL"), _provider);
-    private static readonly StringDataSource _dataSource = new StringDataSource("Data Source=file::memory:;Cache=Shared", conn => new SqliteConnection(conn));
+    protected static readonly SqliteEngine _engine = new(new SqliteSelectComponent(), new SqlValueComponent("1", "0", "NULL"), _provider);
+    protected static readonly StringDataSource _dataSource = new("Data Source=file::memory:;Cache=Shared", conn => new SqliteConnection(conn));
     /// <summary>
     /// 编译器
     /// </summary>
-    public static readonly ShadowBuilder SqliteBuilder = ShadowBuilder.Create(Mapper.Default, _engine, _dataSource);
+    public static readonly IShadowBuilder SqliteBuilder = ShadowBuilder.CreateCache(Mapper.Default, _engine, _dataSource);
     /// <summary>
     /// 数据源
     /// </summary>

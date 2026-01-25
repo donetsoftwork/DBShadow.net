@@ -29,7 +29,8 @@ public class ParamPrimitiveQuery<TParam, TValue>(string commandText, Action<DbCo
         using var commandWrapped = source.CreateCommand(_commandText);
 #endif
         var command = commandWrapped.Original;
-        Prepare(command, param);
+        //Prepare(command, param);
+        _prepareAction(command, param);
 #if NET7_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER
         await using var reader = await source.ExecuteReaderAsync(command, source.RowBehavior, token)
 #else

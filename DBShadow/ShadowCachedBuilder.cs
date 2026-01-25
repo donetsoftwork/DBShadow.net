@@ -3,6 +3,11 @@ using DBShadow.Execute;
 using ShadowSql.Fragments;
 using ShadowSql.Select;
 using ShadowSql.Identifiers;
+#if NET7_0_OR_GREATER
+using System.Data.Common;
+#else
+using DbDataSource = Hand.Data.StringDataSource;
+#endif
 
 namespace DBShadow;
 
@@ -25,6 +30,9 @@ public sealed class ShadowCachedBuilder(ShadowBuilder original)
     private readonly ParamQueryCacher _executeParamQueryCacher = new(original);
     #endregion
     #region IShadowBuilder
+    /// <inheritdoc />
+    public DbDataSource DataSource
+        => _original.DataSource;
     /// <inheritdoc />
     public NonQuery BuildQuery(IExecuteSql sql)
         => _executeNonQuery.Get(sql);

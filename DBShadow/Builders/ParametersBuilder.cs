@@ -4,7 +4,6 @@ using PocoEmit.Builders;
 using PocoEmit.Collections.Visitors;
 using PocoEmit.Configuration;
 using PocoEmit.Members;
-using ShadowSql.Identifiers;
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
@@ -60,42 +59,96 @@ public class CommandBuilder(Type commandType, Type parameterType, IParameterFact
     /// <param name="collect"></param>
     /// <returns></returns>
     /// <exception cref="MissingMemberException"></exception>
-    public ParameterExpression Build<TParam>(IEmitBuilder builder, Expression command, IMapperOptions options, IEnumerable<string> parameterNames, IDictionary<string, string> collect)
+    public ParameterExpression Build<TParam>(IEmitBuilder builder, Expression command, IMapperOptions options, IReadOnlyCollection<string> parameterNames, IDictionary<string, string> collect)
     {
         var param = builder.Declare<TParam>("param");
-        var members = options.MemberCacher.Get(typeof(TParam)).EmitReaders.Values;
-        var matcher = options.Recognizer.Matcher;
         var parameters = builder.Declare(_parametersProperty.PropertyType, "parameters");
         // var parameters = command.Parameters;
         builder.Assign(parameters, Expression.Property(EmitHelper.CheckType(command, _commandType), _parametersProperty));
+        var parameterCount = parameterNames.Count;
+        var collectCount = collect.Count;
+        if (parameterCount == 1)
+        {
+            // 只有一个参数可以支持原始类型
+            if (collectCount == 0 && options.CheckPrimitive(typeof(TParam)))
+            {
+                // 添加单个参数
+                AddParameter(builder, parameters, _factory.Create(builder, parameterNames.First(), param));
+                return param;
+            }
+        }
+        else if(collectCount == 1)
+        {
+            // 只有一个集合参数可以支持数组或集合类型
+            if (parameterCount == 0)
+            {
+                var parameter = collect.First();
+                if (BuildSingleCollect(builder, command, param, parameters, parameter.Key, Expression.Constant(parameter.Value, typeof(string))))
+                    return param;
+            }
+        }
+
+        var members = options.MemberCacher.Get(typeof(TParam)).EmitReaders.Values;
+        var matcher = options.Recognizer.Matcher;
         foreach (var parameterName in parameterNames)
         {
             var member = members.FirstOrDefault(m => matcher.Match(m.Name, parameterName))
                 ?? throw new MissingMemberException(parameterName);
             AddParameter(builder, parameters, _factory.Create(builder, parameterName, member.Read(param)));
         }
-        //BuildCollect(builder, command, param);
-        if (collect.Count == 0)
+        if (collectCount == 0)
             return param;
+        if (collectCount == 1)
+        {
+            var parameter = collect.First();
+            var parameterName = parameter.Key;
+            var member = members.FirstOrDefault(m => matcher.Match(m.Name, parameterName))
+                ?? throw new MissingMemberException(parameterName);
+            BuildSingleCollect(builder, command, member.Read(param), parameters, parameterName, Expression.Constant(parameter.Value, typeof(string)));
+            return param;
+        }
         // In查询参数,需要用子参数改写sql
         var commandText = Expression.Property(command, _commandTextProperty);
         var sql = builder.Declare<string>("sql");
         // var sql = command.CommandText;
-        builder.Assign(sql, commandText);        
+        builder.Assign(sql, commandText);
         // StringBuilder items;
         var items = builder.Declare<StringBuilder>("items");
-        foreach (var parameterName in collect.Keys)
+        foreach (var parameter in collect)
         {
+            var parameterName = parameter.Key;
             var member = members.FirstOrDefault(m => matcher.Match(m.Name, parameterName))
                 ?? throw new MissingMemberException(parameterName);
-            var placeHold = Expression.Constant(collect[parameterName]!, typeof(string));
-            var travel = TraveItems(builder, param, member, parameterName, placeHold, parameters, items);
-            builder.Add(travel);
-            builder.Assign(sql, Expression.Call(null, _replaceItemsMethod, sql, placeHold, items));
+            var placeHold = Expression.Constant(parameter.Value, typeof(string));
+            if (TraveItems(builder, param, member, parameterName, placeHold, parameters, items))
+                builder.Assign(sql, Expression.Call(null, _replaceItemsMethod, sql, placeHold, items));
         }
         // command.CommandText = sql;
         builder.Assign(commandText, sql);
         return param;
+    }
+    /// <summary>
+    /// 单个集合参数处理
+    /// </summary>
+    /// <param name="builder"></param>
+    /// <param name="command"></param>
+    /// <param name="values"></param>
+    /// <param name="parameters"></param>
+    /// <param name="parameterName"></param>
+    /// <param name="placeHold"></param>
+    public bool BuildSingleCollect(IEmitBuilder builder, Expression command, Expression values, Expression parameters, string parameterName, Expression placeHold)
+    {
+        // StringBuilder items;
+        var items = builder.Declare<StringBuilder>("items");
+        if (TraveItems(builder, parameterName, placeHold, parameters, ref values, items))
+        {
+            // In查询参数,需要用子参数改写sql
+            var commandText = Expression.Property(command, _commandTextProperty);
+            // command.CommandText = sql;
+            builder.Assign(commandText, Expression.Call(null, _replaceItemsMethod, commandText, placeHold, items));
+            return true;
+        }
+        return false;
     }
     /// <summary>
     /// 遍历子参数
@@ -109,42 +162,72 @@ public class CommandBuilder(Type commandType, Type parameterType, IParameterFact
     /// <param name="items"></param>
     /// <returns></returns>
     /// <exception cref="MissingMemberException"></exception>
-    public Expression TraveItems(IEmitBuilder builder, Expression param, IEmitMemberReader member, string parameterName, Expression placeHold, Expression parameters, Expression items)
+    public bool TraveItems(IEmitBuilder builder, Expression param, IEmitMemberReader member, string parameterName, Expression placeHold, Expression parameters, ParameterExpression items)
     {
-        var valuesType = member.ValueType;
-        var values = builder.Declare(valuesType, "values");
-        //var collect = param.Member;
-        builder.Assign(values, member.Read(param));
-        var prefix = Expression.Constant(parameterName, typeof(string));
-        //var placeHold = Expression.Constant(collect[parameterName]!, typeof(string));
-
-        //items = new StringBuilder();
-        builder.Assign(items, Expression.New(typeof(StringBuilder)));
-        var itemScope = builder.CreateScope();
+        var values = member.Read(param);
+        return TraveItems(builder, parameterName, placeHold, parameters, ref values, items);
+    }
+    /// <summary>
+    /// 遍历子参数
+    /// </summary>
+    /// <param name="builder"></param>
+    /// <param name="parameterName"></param>
+    /// <param name="placeHold"></param>
+    /// <param name="parameters"></param>
+    /// <param name="values"></param>
+    /// <param name="items"></param>
+    /// <returns></returns>
+    public bool TraveItems(IEmitBuilder builder, string parameterName, Expression placeHold, Expression parameters, ref Expression values, ParameterExpression items)
+    {
+        var valuesType = values.Type;
         var container = CollectionContainer.Instance;
         Expression travel;
         if (valuesType.IsArray)
         {
+            var itemScope = CreateScope(builder, ref values, items);
+            var prefix = Expression.Constant(parameterName, typeof(string));
             travel = ArrayVisitor.Travel(builder, values, (index, item) => CheckIndex(itemScope, _factory.GetCollectBuilder(item.Type), parameters, items, prefix, placeHold, index, item));
         }
         else if (container.DictionaryCacher.Validate(valuesType, out var dictionaryBundle))
         {
             var sourceVisitor = container.VisitorCacher.GetByDictionary(valuesType, dictionaryBundle);
+            var itemScope = CreateScope(builder, ref values, items);
+            var prefix = Expression.Constant(parameterName, typeof(string));
             travel = sourceVisitor.Travel(builder, values, (item) => CheckEnumerable(itemScope, _factory.GetCollectBuilder(item.Type), parameters, items, prefix, placeHold, item));
         }
         else if (container.ListCacher.Validate(valuesType, out var listBundle))
         {
+            var itemScope = CreateScope(builder, ref values, items);
+            var prefix = Expression.Constant(parameterName, typeof(string));
             travel = ListVisitor.Travel(builder, values, listBundle.Count, listBundle.Items, (index, item) => CheckIndex(itemScope, _factory.GetCollectBuilder(item.Type), parameters, items, prefix, placeHold, index, item));
         }
         else if (container.EnumerableCacher.Validate(valuesType, out var enumerableBundle))
         {
+            var itemScope = CreateScope(builder, ref values, items);
+            var prefix = Expression.Constant(parameterName, typeof(string));
             travel = EnumerableVisitor.Travel(builder, values, enumerableBundle.ElementType, enumerableBundle.EnumeratorType, enumerableBundle.GetEnumeratorMethod, enumerableBundle.MoveNextMethod, enumerableBundle.CurrentProperty, (item) => CheckEnumerable(itemScope, _factory.GetCollectBuilder(item.Type), parameters, items, prefix, placeHold, item));
         }
         else
         {
-            throw new MissingMemberException(parameterName);
+            return false;
         }
-        return travel;
+        builder.Add(travel);
+        return true;
+    }
+    /// <summary>
+    /// 构造作用域
+    /// </summary>
+    /// <param name="builder"></param>
+    /// <param name="values"></param>
+    /// <param name="items"></param>
+    /// <returns></returns>
+    public static EmitScopeBuilder CreateScope(IEmitBuilder builder, ref Expression values, ParameterExpression items)
+    {
+        if (EmitHelper.CheckComplexSource(values))
+            values = builder.Temp(values.Type, values);
+        // items = new StringBuilder();
+        builder.Assign(items, Expression.New(typeof(StringBuilder)));
+        return builder.CreateScope();
     }
     /// <summary>
     /// 通过索引遍历

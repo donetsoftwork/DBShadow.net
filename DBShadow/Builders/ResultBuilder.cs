@@ -140,16 +140,16 @@ public class ResultBuilder
         if (count == 0)
             return [];
         var matcher = options.Recognizer.Matcher;
-        var arguments = new Expression[count];        
+        var arguments = new Expression[count];
+        var argumentIndex = 0;
         foreach (var parameter in parameters)
         {
             var parameterName = parameter.Name!;
             var parameterType = parameter.ParameterType;
-            var i = Match(matcher, names,  parameterName);
+            var fieldIndex = Match(matcher, names,  parameterName);
             var argument = builder.Declare(parameterType, "parameter");
-            builder.Assign(argument, CheckParameter(builder, options, reader, source, i, parameterName, parameterType));
-            //var argument = CheckParameter(builder, options, reader, source, i, parameterName, parameterType);
-            arguments[i++] = argument;            
+            builder.Assign(argument, CheckParameter(builder, options, reader, source, fieldIndex, parameterName, parameterType));
+            arguments[argumentIndex++] = argument;            
         }
         return arguments;
     }
@@ -160,40 +160,40 @@ public class ResultBuilder
     /// <param name="options"></param>
     /// <param name="reader"></param>
     /// <param name="source"></param>
-    /// <param name="i"></param>
+    /// <param name="fieldIndex"></param>
     /// <param name="parameterName"></param>
     /// <param name="parameterType"></param>
     /// <returns></returns>
     /// <exception cref="InvalidOperationException"></exception>
-    private static Expression CheckParameter(IEmitBuilder builder, IMapperOptions options, DbDataReader reader, Expression source, int i, string parameterName, Type parameterType)
+    private static Expression CheckParameter(IEmitBuilder builder, IMapperOptions options, DbDataReader reader, Expression source, int fieldIndex, string parameterName, Type parameterType)
     {
         var provider = options.DefaultValueProvider;
         var defaultValueBuilder = provider.Build(parameterType);
         if (defaultValueBuilder is null)
         {
-            if (i < 0)
+            if (fieldIndex < 0)
                 throw new InvalidOperationException($"Cannot map parameter '{parameterName}' of type '{parameterType.FullName}' because no matching column was found and no default value provider is configured.");
-            return GetFieldValue(builder, options, source, reader.GetFieldType(i), Expression.Constant(i), parameterType);
+            return GetFieldValue(builder, options, source, reader.GetFieldType(fieldIndex), Expression.Constant(fieldIndex), parameterType);
         }
         else
         {
             var defaultValue = builder.Execute(defaultValueBuilder);
-            if (i < 0)
+            if (fieldIndex < 0)
                 return defaultValue;
-            return GetFieldValue(builder, options, source, reader.GetFieldType(i), Expression.Constant(i), parameterType, defaultValue);
+            return GetFieldValue(builder, options, source, reader.GetFieldType(fieldIndex), Expression.Constant(fieldIndex), parameterType, defaultValue);
         }
     }
     /// <summary>
     /// 匹配字段名
     /// </summary>
     /// <param name="matcher"></param>
-    /// <param name="names"></param>
+    /// <param name="fieldNames"></param>
     /// <param name="parameterName"></param>
     /// <returns></returns>
-    public static int Match(INameMatch matcher, string[] names,  string parameterName)
+    public static int Match(INameMatch matcher, string[] fieldNames,  string parameterName)
     {
         int index = 0;
-        foreach (var name in names)
+        foreach (var name in fieldNames)
         {
             if (matcher.Match(name, parameterName))
                 return index;
@@ -232,10 +232,8 @@ public class ResultBuilder
         var test = Expression.TypeIs(fieldValue, typeof(DBNull));
         return Expression.Condition(test, defaultValue, builder.Execute(converter, Expression.Convert(fieldValue, fieldType)), destType);
     }
+    #region 反射
     private static readonly MethodInfo
-        _getValueMethod = EmitHelper.GetActionMethodInfo((DbDataReader reader)=> reader.GetValue(0)),
-        _getItem = typeof(DbDataReader).GetProperties(BindingFlags.Instance | BindingFlags.Public)
-            .Where(p => p.GetIndexParameters().Length > 0 && p.GetIndexParameters()[0].ParameterType == typeof(int))
-            .Select(p => p.GetGetMethod()).First()!,
-        _isDbNullMethod = EmitHelper.GetActionMethodInfo((DbDataReader reader) => reader.IsDBNull(0));
+        _getValueMethod = EmitHelper.GetActionMethodInfo((DbDataReader reader)=> reader.GetValue(0));
+    #endregion
 }

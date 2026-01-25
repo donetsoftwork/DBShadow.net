@@ -28,7 +28,7 @@ public class ParameterSqlContext(ISqlEngine engine)
     /// <summary>
     /// 参数
     /// </summary>
-    public IEnumerable<string> Parameters
+    public IReadOnlyCollection<string> Parameters
         => _parameters;
     /// <summary>
     /// 集合参数(IN参数)
